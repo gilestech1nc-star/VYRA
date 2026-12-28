@@ -25,7 +25,7 @@ class _InboxScreenState extends State<InboxScreen> {
     if (user == null) return [];
     final rows = await _client
         .from('conversation_members')
-        .select('conversation_id, conversations!inner(id, title, is_group, created_at, conversation_members(user_id, profiles(display_name, username)), messages(body, created_at, sender_id))')
+        .select('conversation_id, conversations!inner(id, title, is_group, created_at, conversation_members(user_id, profiles(display_name, username, avatar_url)), messages(body, created_at, sender_id))')
         .eq('user_id', user.id)
         .order('joined_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
@@ -229,12 +229,13 @@ class _InboxScreenState extends State<InboxScreen> {
                   leading: CircleAvatar(
                     radius: 25,
                     backgroundColor: colors.primaryContainer,
-                    child: Icon(
-                      conversation['is_group'] == true
-                          ? Icons.groups_rounded
-                          : Icons.person_rounded,
-                      color: colors.onPrimaryContainer,
-                    ),
+                    backgroundImage: conversation['is_group'] == true || (profile?['avatar_url'] as String?)?.isEmpty != false
+                        ? null : NetworkImage(profile!['avatar_url'] as String),
+                    child: conversation['is_group'] == true
+                        ? Icon(Icons.groups_rounded, color: colors.onPrimaryContainer)
+                        : (profile?['avatar_url'] as String?)?.isEmpty != false
+                            ? Icon(Icons.person_rounded, color: colors.onPrimaryContainer)
+                            : null,
                   ),
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
