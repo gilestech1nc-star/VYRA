@@ -128,7 +128,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     _message.dispose();
     final media = _media;
     if (media != null) unawaited(media.dispose());
-    unawaited(_service.leave(_roomId));
+    if (widget.isHost) { unawaited(_service.endClass(_roomId)); } else { unawaited(_service.leave(_roomId)); }
     super.dispose();
   }
 
@@ -145,7 +145,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     final title = widget.liveClass['title'] as String? ?? 'VYRA Live';
     final code = widget.liveClass['join_code'] as String? ?? '';
     final media = _media;
-    return Scaffold(
+    return PopScope(canPop: false, onPopInvoked: (didPop) { if (!didPop) _endOrLeave(); }, child: Scaffold(
       backgroundColor: const Color(0xFF101018),
       appBar: AppBar(backgroundColor: const Color(0xFF101018), foregroundColor: Colors.white,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -257,6 +257,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                 ])),
               ]);
             }),
-    );
+    ));
   }
 }
