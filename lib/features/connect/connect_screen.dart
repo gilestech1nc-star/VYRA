@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_screen.dart';
+import '../messaging/inbox_screen.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -171,6 +172,27 @@ class _ConnectScreenState extends State<ConnectScreen> {
             pinned: true,
             title: const Text('VYRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)),
             actions: [
+              IconButton(
+                tooltip: 'Messages',
+                onPressed: () async {
+                  if (_client.auth.currentUser == null) {
+                    await showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      showDragHandle: true,
+                      builder: (_) => const AuthScreen(),
+                    );
+                    return;
+                  }
+                  if (!mounted) return;
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const InboxScreen()),
+                  );
+                },
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+              ),
               IconButton(tooltip: 'Create a post', onPressed: _openComposer, icon: const Icon(Icons.add_box_outlined)),
               IconButton(tooltip: 'Account', onPressed: () async { await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => const AuthScreen()); }, icon: const Icon(Icons.account_circle_outlined)),
               IconButton(tooltip: 'Notifications', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notifications are coming in the next release.'))), icon: const Icon(Icons.notifications_none_rounded)),
