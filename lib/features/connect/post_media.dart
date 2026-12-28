@@ -42,6 +42,19 @@ class _PostMediaState extends State<PostMedia> {
   }
 
   @override
+  void didUpdateWidget(covariant PostMedia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      final previous = _controller;
+      _controller = null;
+      _failed = false;
+      _loading = false;
+      previous?.dispose();
+      if (_isVideo) _initialize();
+    }
+  }
+
+  @override
   void dispose() {
     _controller?.dispose();
     super.dispose();
