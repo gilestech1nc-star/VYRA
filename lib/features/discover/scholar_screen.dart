@@ -291,13 +291,11 @@ class _ScholarScreenState extends State<ScholarScreen> {
       const Text('Learn something today. Build skills with people who love to teach.',
         style: TextStyle(color: Colors.white, height: 1.35)),
       const SizedBox(height: 14),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(onPressed: _uploadLesson, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
-          icon: const Icon(Icons.video_call_outlined), label: const Text('Upload lesson')),
-        OutlinedButton.icon(onPressed: () => _message('Live rooms are being connected to the video service.'),
-          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
-          icon: const Icon(Icons.sensors_rounded), label: const Text('Go Live')),
-      ]),
+      Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
+        onPressed: _uploadLesson,
+        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
+        icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Upload lesson'),
+      )),
     ]),
   );
 
