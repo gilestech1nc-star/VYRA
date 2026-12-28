@@ -32,8 +32,9 @@ jobs:
           flutter create --platforms=android,ios --org com.gilestech --project-name vyra --no-pub .
           python3 tool/configure_native_platforms.py android
           python3 tool/configure_native_platforms.py ios
-          python3 -m pip install cairosvg
-          python3 tool/render_brand_assets.py
+          python3 -m venv .ci-venv
+          .ci-venv/bin/python -m pip install cairosvg
+          .ci-venv/bin/python tool/render_brand_assets.py
       - name: Verify generated Android embedding manifest
         run: |
           python3 - <<'PY'
