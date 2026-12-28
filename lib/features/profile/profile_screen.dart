@@ -25,7 +25,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Future<Map<String, dynamic>> _load() async {
     final user = _db.auth.currentUser;
-    if (user == null) throw const AuthException('Sign in to view your profile.');
+    if (user == null) throw StateError('Sign in to view your profile.');
     final data = await Future.wait<dynamic>([
       _db.from('profiles').select('id, username, display_name, avatar_url, bio').eq('id', user.id).single(),
       _db.from('posts').select('id, media_url, body, created_at').eq('author_id', user.id).order('created_at', ascending: false).limit(100),
