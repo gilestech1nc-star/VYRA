@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import '../connect/profile_post_detail.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../messaging/inbox_screen.dart';
 import '../settings/settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+  static final GlobalKey<ProfileScreenState> navigatorKey = GlobalKey<ProfileScreenState>();
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderStateMixin {
+class ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderStateMixin {
   final _db = Supabase.instance.client;
+  final _picker = ImagePicker();
+  bool _uploading = false;
   late Future<Map<String, dynamic>> _future;
   late final TabController _tabs;
   @override
@@ -23,11 +28,17 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   @override
   void dispose() { _tabs.dispose(); super.dispose(); }
 
+  Future<void> refresh() async {
+    final next = _load();
+    if (mounted) setState(() => _future = next);
+    try { await next; } catch (_) {}
+  }
+
   Future<Map<String, dynamic>> _load() async {
     final user = _db.auth.currentUser;
     if (user == null) throw StateError('Sign in to view your profile.');
     final data = await Future.wait<dynamic>([
-      _db.from('profiles').select('id, username, display_name, avatar_url, bio').eq('id', user.id).single(),
+      _db.from('profiles').select('id, username, display_name, avatar_url, cover_url, bio, website, location').eq('id', user.id).single(),
       _db.from('posts').select('id, media_url, body, created_at').eq('author_id', user.id).order('created_at', ascending: false).limit(100),
       _db.from('follows').select('follower_id').eq('following_id', user.id),
       _db.from('follows').select('following_id').eq('follower_id', user.id),
@@ -38,11 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       'following_count': (data[3] as List).length};
   }
 
-  Future<void> _refresh() async {
-    final next = _load();
-    setState(() => _future = next);
-    try { await next; } catch (_) {}
-  }
+  Future<void> _refresh() => refresh();
 
   String _error(Object? error) {
     final value = (error ?? '').toString().toLowerCase();
@@ -53,10 +60,43 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     return 'Something went wrong. Please try again.';
   }
 
+
+  Future<void> _chooseImage(String field) async {
+    if (_uploading) return;
+    final source = await showModalBottomSheet<ImageSource>(context: context, showDragHandle: true,
+      builder: (c) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+        ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Take a photo'), onTap: () => Navigator.pop(c, ImageSource.camera)),
+      ])));
+    if (source == null) return;
+    final picked = await _picker.pickImage(source: source, imageQuality: 88, maxWidth: 2200);
+    if (picked == null || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      final user = _db.auth.currentUser;
+      if (user == null) throw StateError('Please sign in again.');
+      final ext = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+      final mime = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
+      final path = user.id + '/' + field + '_' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+      await _db.storage.from('profile-media').uploadBinary(path, await picked.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: false));
+      final url = _db.storage.from('profile-media').getPublicUrl(path);
+      await _db.from('profiles').update({field: url, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', user.id);
+      await refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(field == 'avatar_url' ? 'Profile photo updated.' : 'Cover photo updated.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_error(e))));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   Future<void> _edit(Map<String, dynamic> p) async {
     final name = TextEditingController(text: p['display_name'] as String? ?? '');
     final username = TextEditingController(text: p['username'] as String? ?? '');
     final bio = TextEditingController(text: p['bio'] as String? ?? '');
+    final website = TextEditingController(text: p['website'] as String? ?? '');
+    final location = TextEditingController(text: p['location'] as String? ?? '');
     final key = GlobalKey<FormState>();
     final save = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('Edit profile'),
@@ -65,6 +105,8 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           validator: (v) => v == null || v.trim().length < 2 ? 'Enter at least 2 characters.' : null),
         TextFormField(controller: username, maxLength: 24, decoration: const InputDecoration(labelText: 'Username', prefixText: '@')),
         TextFormField(controller: bio, maxLength: 160, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+        TextFormField(controller: website, maxLength: 200, decoration: const InputDecoration(labelText: 'Website')),
+        TextFormField(controller: location, maxLength: 80, decoration: const InputDecoration(labelText: 'Location')),
       ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -75,12 +117,13 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       try {
         await _db.from('profiles').update({'display_name': name.text.trim(),
           'username': username.text.trim().isEmpty ? null : username.text.trim(),
-          'bio': bio.text.trim(), 'updated_at': DateTime.now().toUtc().toIso8601String()})
+          'bio': bio.text.trim(), 'website': website.text.trim().isEmpty ? null : website.text.trim(),
+          'location': location.text.trim().isEmpty ? null : location.text.trim(), 'updated_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', _db.auth.currentUser!.id).timeout(const Duration(seconds: 20));
         if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated.'))); await _refresh(); }
       } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_error(e)))); }
     }
-    name.dispose(); username.dispose(); bio.dispose();
+    name.dispose(); username.dispose(); bio.dispose(); website.dispose(); location.dispose();
   }
 
   bool _isVideo(String? url) {
@@ -103,11 +146,11 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 3, mainAxisSpacing: 3),
       itemBuilder: (c, i) {
         final url = items[i]['media_url'] as String;
-        return Stack(fit: StackFit.expand, children: [
+        return InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePostDetail(post: items[i]))).then((_) => refresh()), child: Stack(fit: StackFit.expand, children: [
           ColoredBox(color: Theme.of(c).colorScheme.surfaceContainerHighest),
           if (!_isVideo(url)) Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))),
           if (_isVideo(url)) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 36)),
-        ]);
+        ]));
       });
   }
 
@@ -145,18 +188,29 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         final bio = (p['bio'] as String?)?.trim() ?? '';
         final title = n?.isNotEmpty == true ? n! : 'VYRA member';
         final avatar = p['avatar_url'] as String?;
-        return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 28), children: [
-          Container(height: 140, decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF24113D), Color(0xFF5540A4), Color(0xFFDB4B9A)])),
-            child: const Align(alignment: Alignment.bottomLeft, child: Padding(padding: EdgeInsets.all(18),
-              child: Text('YOUR VYRA SPACE', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, letterSpacing: 2, fontSize: 10))))),
+        final cover = p['cover_url'] as String?;
+        return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 36), children: [
+          Stack(children: [
+            Container(height: 145, width: double.infinity, decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+              image: cover == null || cover.isEmpty ? null : DecorationImage(image: NetworkImage(cover), fit: BoxFit.cover),
+              gradient: cover == null || cover.isEmpty ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF24113D), Color(0xFF5540A4), Color(0xFFDB4B9A)]) : null)),
+            Positioned(right: 10, top: 10, child: IconButton.filledTonal(onPressed: _uploading ? null : () => _chooseImage('cover_url'),
+              tooltip: 'Change cover photo', icon: const Icon(Icons.photo_camera_outlined))),
+          ]),
           Transform.translate(offset: const Offset(0, -40), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              CircleAvatar(radius: 47, backgroundColor: colors.primaryContainer,
-                foregroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar),
-                child: avatar == null || avatar.isEmpty ? Text(title.characters.first.toUpperCase(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)) : null),
+              Stack(children: [
+                CircleAvatar(radius: 47, backgroundColor: colors.primaryContainer,
+                  foregroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar),
+                  child: avatar == null || avatar.isEmpty ? Text(title.characters.first.toUpperCase(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)) : null),
+                Positioned(right: 0, bottom: 0, child: IconButton.filled(onPressed: _uploading ? null : () => _chooseImage('avatar_url'),
+                  tooltip: 'Change profile photo', icon: const Icon(Icons.camera_alt_rounded, size: 17))),
+              ]),
               const SizedBox(height: 10), Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-              if (username?.isNotEmpty == true) Text('@' + username!, style: TextStyle(color: colors.onSurfaceVariant)),
+              if (username?.isNotEmpty == true) Row(mainAxisSize: MainAxisSize.min, children: [Text('@' + username!, style: TextStyle(color: colors.onSurfaceVariant)), if (username!.toLowerCase() == 'giles') const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.verified_rounded, color: Color(0xFF3988F5), size: 18))]),
+              if ((p['website'] as String?)?.isNotEmpty == true || (p['location'] as String?)?.isNotEmpty == true) Padding(padding: const EdgeInsets.only(top: 7), child: Wrap(spacing: 12, children: [if ((p['website'] as String?)?.isNotEmpty == true) Text(p['website'] as String), if ((p['location'] as String?)?.isNotEmpty == true) Text(p['location'] as String)])),
               if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(bio)),
               const SizedBox(height: 16),
               Row(children: [
