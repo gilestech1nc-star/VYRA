@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../auth/auth_screen.dart';
 
 class LearnScreen extends StatefulWidget {
@@ -11,173 +11,461 @@ class LearnScreen extends StatefulWidget {
 }
 
 class _LearnScreenState extends State<LearnScreen> {
-  final _client = Supabase.instance.client;
-  bool _busy = false;
+  final db = Supabase.instance.client;
+  late Future<List<Map<String, dynamic>>> roomsFuture;
+  bool busy = false;
 
-  Future<List<Map<String, dynamic>>> _classrooms() async {
-    if (_client.auth.currentUser == null) return [];
-    final rows = await _client.from('classrooms').select('id, name, description, join_code, created_at').order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(rows);
+  @override
+  void initState() {
+    super.initState();
+    roomsFuture = loadRooms();
   }
 
-  Future<bool> _requireAccount() async {
-    if (_client.auth.currentUser != null) return true;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const AuthScreen(),
-    );
-    return _client.auth.currentUser != null;
+  Future<List<Map<String, dynamic>>> loadRooms() async {
+    final user = db.auth.currentUser;
+    if (user == null) return [];
+    final raw = await db.from('classrooms')
+      .select('id,name,description,join_code,created_at')
+      .order('created_at', ascending: false);
+    final rooms = List<Map<String, dynamic>>.from(raw);
+    if (rooms.isEmpty) return rooms;
+    final ids = rooms.map((r) => r['id'] as String).toList();
+    final likes = await db.from('classroom_likes')
+      .select('classroom_id,user_id').inFilter('classroom_id', ids);
+    final comments = await db.from('classroom_comments')
+      .select('classroom_id').inFilter('classroom_id', ids);
+    final counts = <String,int>{}, replies = <String,int>{};
+    final mine = <String>{};
+    for (final x in likes) {
+      final id = x['classroom_id'] as String;
+      counts[id] = (counts[id] ?? 0) + 1;
+      if (x['user_id'] == user.id) mine.add(id);
+    }
+    for (final x in comments) {
+      final id = x['classroom_id'] as String;
+      replies[id] = (replies[id] ?? 0) + 1;
+    }
+    for (final r in rooms) {
+      final id = r['id'] as String;
+      r['like_count'] = counts[id] ?? 0;
+      r['comment_count'] = replies[id] ?? 0;
+      r['liked'] = mine.contains(id);
+    }
+    return rooms;
   }
 
-  Future<void> _createClassroom() async {
-    if (!await _requireAccount()) return;
-    final name = TextEditingController();
-    final description = TextEditingController();
-    final result = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('Create a classroom'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Classroom name')),
-        const SizedBox(height: 12),
-        TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'What will you learn?')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Create')),
-      ],
-    ));
-    if (result != true || name.text.trim().length < 2) { name.dispose(); description.dispose(); return; }
-    setState(() => _busy = true);
+  void reload() {
+    if (mounted) setState(() => roomsFuture = loadRooms());
+  }
+
+  void toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(s)));
+  }
+
+  Future<bool> requireUser() async {
+    if (db.auth.currentUser != null) return true;
+    await showModalBottomSheet<void>(context: context, useSafeArea: true,
+      isScrollControlled: true, showDragHandle: true,
+      builder: (_) => const AuthScreen());
+    return db.auth.currentUser != null;
+  }
+
+  Future<void> createRoom() async {
+    if (!await requireUser() || !mounted) return;
+    final name = TextEditingController(), desc = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      AlertDialog(title: const Text('Create a classroom'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 100,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Classroom name')),
+          TextField(controller: desc, maxLines: 3, maxLength: 300,
+            decoration: const InputDecoration(labelText: 'What will you learn?')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Create')),
+        ]));
+    if (ok != true || name.text.trim().length < 2) {
+      name.dispose(); desc.dispose(); return;
+    }
+    setState(() => busy = true);
     try {
-      await _client.from('classrooms').insert({'owner_id': _client.auth.currentUser!.id, 'name': name.text.trim(), 'description': description.text.trim()});
-      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Classroom created. You are the teacher.'))); }
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } finally {
-      name.dispose(); description.dispose();
-      if (mounted) setState(() => _busy = false);
+      await db.from('classrooms').insert({
+        'owner_id': db.auth.currentUser!.id,
+        'name': name.text.trim(), 'description': desc.text.trim()});
+      reload(); toast('Classroom created. You are the teacher.');
+    } on PostgrestException catch (e) { toast(e.message); }
+    catch (_) { toast('Could not create the classroom. Try again.'); }
+    finally {
+      name.dispose(); desc.dispose();
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> _joinClassroom() async {
-    if (!await _requireAccount()) return;
+  Future<void> joinRoom() async {
+    if (!await requireUser() || !mounted) return;
     final code = TextEditingController();
-    final result = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('Join a classroom'),
-      content: TextField(controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Invitation code', hintText: 'Enter your classroom code')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Join')),
-      ],
-    ));
-    if (result != true || code.text.trim().isEmpty) { code.dispose(); return; }
-    setState(() => _busy = true);
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      AlertDialog(title: const Text('Join a classroom'),
+        content: TextField(controller: code,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'Invitation code')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Join')),
+        ]));
+    if (ok != true || code.text.trim().isEmpty) { code.dispose(); return; }
+    setState(() => busy = true);
     try {
-      await _client.rpc('join_classroom_with_code', params: {'p_join_code': code.text.trim()});
-      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You joined the classroom.'))); }
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } finally {
+      await db.rpc('join_classroom_with_code',
+        params: {'p_join_code': code.text.trim()});
+      reload(); toast('You joined the classroom.');
+    } on PostgrestException catch (e) { toast(e.message); }
+    catch (_) { toast('Could not join. Check the code and try again.'); }
+    finally {
       code.dispose();
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> toggleLike(Map<String,dynamic> room) async {
+    if (!await requireUser() || !mounted) return;
+    final id = room['id'] as String, was = room['liked'] == true;
+    setState(() {
+      room['liked'] = !was;
+      room['like_count'] = (room['like_count'] as int) + (was ? -1 : 1);
+    });
+    try {
+      if (was) {
+        await db.from('classroom_likes').delete()
+          .eq('classroom_id', id).eq('user_id', db.auth.currentUser!.id);
+      } else {
+        await db.from('classroom_likes').insert({
+          'classroom_id': id, 'user_id': db.auth.currentUser!.id});
+      }
+    } catch (_) { toast('Could not save your like.'); reload(); }
+  }
+
+  Future<void> showComments(Map<String,dynamic> room) async {
+    if (!await requireUser() || !mounted) return;
+    await showModalBottomSheet<void>(context: context, useSafeArea: true,
+      isScrollControlled: true, showDragHandle: true,
+      builder: (_) => _Comments(db: db, roomId: room['id'] as String,
+        roomName: room['name'] as String, changed: reload));
+  }
+
+  Future<void> shareRoom(Map<String,dynamic> room) async {
+    final name = room['name'] as String? ?? 'VYRA classroom';
+    final code = room['join_code'] as String? ?? '';
+    final desc = room['description'] as String? ?? '';
+    final message = 'Join my "' + name + '" classroom on VYRA!\n\n' +
+      'Invitation code: ' + code + '\n\n' +
+      (desc.trim().isEmpty ? '' : desc.trim() + '\n\n') +
+      'Open VYRA and choose Learn → Join with code.';
+    try { await Share.share(message, subject: 'Join ' + name + ' on VYRA'); }
+    catch (_) { toast('Sharing is unavailable on this device.'); }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final t = Theme.of(context), c = t.colorScheme;
     return RefreshIndicator(
-      onRefresh: () async { setState(() {}); await _classrooms(); },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
-        children: [
-          Text('Learn together.', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -.6)),
-          const SizedBox(height: 6),
-          Text('A shared space to study, teach and grow.', style: TextStyle(color: colors.onSurfaceVariant)),
+      onRefresh: () async { final f = loadRooms(); setState(() => roomsFuture=f); await f; },
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18,20,18,112), children: [
+          Text('Learn together.', style: t.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900, letterSpacing: -1, height: 1.08)),
+          const SizedBox(height: 9),
+          Text('A shared space to study, teach and grow.',
+            style: t.textTheme.bodyLarge?.copyWith(
+              color: c.onSurfaceVariant, height: 1.4)),
           const SizedBox(height: 22),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [colors.primary, Color.lerp(colors.primary, colors.tertiary, .55)!]),
-              boxShadow: [BoxShadow(color: colors.primary.withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 10))],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.auto_stories_rounded, color: Colors.white, size: 30),
-              const SizedBox(height: 18),
-              const Text('Make learning a team effort', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 7),
-              const Text('Create a classroom, invite classmates and keep useful learning resources together.', style: TextStyle(color: Colors.white, height: 1.4)),
-              const SizedBox(height: 18),
-              Wrap(spacing: 10, runSpacing: 8, children: [
-                FilledButton.icon(onPressed: _busy ? null : _createClassroom, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary), icon: const Icon(Icons.add_rounded), label: const Text('Create classroom')),
-                OutlinedButton.icon(onPressed: _busy ? null : _joinClassroom, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)), icon: const Icon(Icons.key_rounded), label: const Text('Join with code')),
-              ]),
-            ]),
-          ),
+          _Hero(busy: busy, create: createRoom, join: joinRoom),
           const SizedBox(height: 28),
-          Row(children: [Text('Your classrooms', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)), const Spacer(), if (_busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))]),
+          Row(children: [
+            Expanded(child: Text('Your classrooms',
+              style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
+            if (busy) const SizedBox(width:18,height:18,
+              child:CircularProgressIndicator(strokeWidth:2))
+            else IconButton(onPressed: reload, icon: const Icon(Icons.refresh_rounded)),
+          ]),
           const SizedBox(height: 12),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: _classrooms(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
-              if (snapshot.hasError) return _EmptyLearning(icon: Icons.cloud_off_rounded, title: 'Could not load classrooms', detail: 'Please check your connection and try again.');
-              final rooms = snapshot.data ?? [];
+          FutureBuilder<List<Map<String,dynamic>>>(future: roomsFuture,
+            builder: (context,s) {
+              if (s.connectionState == ConnectionState.waiting)
+                return const Padding(padding: EdgeInsets.all(30),
+                  child: Center(child:CircularProgressIndicator()));
+              if (s.hasError) return _Empty(icon:Icons.cloud_off_rounded,
+                title:'Could not load classrooms',
+                detail:'Check your connection and pull down to retry.',
+                action:TextButton(onPressed:reload,child:const Text('Try again')));
+              final rooms = s.data ?? [];
               if (rooms.isEmpty) {
-                if (_client.auth.currentUser == null) {
-                  return const _EmptyLearning(
-                    icon: Icons.lock_outline_rounded,
-                    title: 'Your learning space is waiting',
-                    detail: 'Sign in to see your classrooms, join with an invitation code or create a learning space.',
-                  );
-                }
-                return const _EmptyLearning(
-                  icon: Icons.school_outlined,
-                  title: 'Your learning space is ready',
-                  detail: 'Create a classroom or join one with an invitation code.',
-                );
+                final signed = db.auth.currentUser != null;
+                return _Empty(icon:signed?Icons.school_outlined:Icons.lock_outline,
+                  title:signed?'Your learning space is ready':'Your learning space is waiting',
+                  detail:signed?'Create a classroom or join one with an invitation code.':
+                    'Sign in to see your classrooms, join with a code or create a learning space.');
               }
-              return Column(children: rooms.map((room) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: colors.surface.withValues(alpha: .88), borderRadius: BorderRadius.circular(20), border: Border.all(color: colors.outlineVariant.withValues(alpha: .45))),
-                  child: Row(children: [
-                    CircleAvatar(backgroundColor: colors.primaryContainer, foregroundColor: colors.onPrimaryContainer, child: const Icon(Icons.menu_book_rounded)),
-                    const SizedBox(width: 13),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(room['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      if ((room['description'] as String? ?? '').isNotEmpty) Text(room['description'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
-                      const SizedBox(height: 5),
-                      Text('Invite code: ${room['join_code']}', style: TextStyle(color: colors.primary, fontWeight: FontWeight.w700, fontSize: 12)),
-                    ])),
-                    IconButton(tooltip: 'Copy invitation code', onPressed: () async { final code = room['join_code'] as String; await Clipboard.setData(ClipboardData(text: code)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invitation code copied.'))); }, icon: const Icon(Icons.copy_rounded)),
-                  ]),
-                ),
-              )).toList());
-            },
-          ),
-        ],
-      ),
-    );
+              return Column(children: rooms.map((r)=>Padding(
+                padding:const EdgeInsets.only(bottom:13),
+                child:_Room(room:r, like:()=>toggleLike(r),
+                  comments:()=>showComments(r), share:()=>shareRoom(r),
+                  copy:() async {
+                    await Clipboard.setData(ClipboardData(text:r['join_code'] as String));
+                    toast('Invitation code copied.');
+                  })).toList());
+            }),
+        ]));
   }
 }
 
-class _EmptyLearning extends StatelessWidget {
-  const _EmptyLearning({required this.icon, required this.title, required this.detail});
-  final IconData icon;
-  final String title;
-  final String detail;
+class _Hero extends StatelessWidget {
+  const _Hero({required this.busy,required this.create,required this.join});
+  final bool busy; final VoidCallback create,join;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20), child: Column(children: [
-    Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
-    const SizedBox(height: 12),
-    Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-    const SizedBox(height: 6),
-    Text(detail, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]));
+  Widget build(BuildContext context) {
+    final c=Theme.of(context).colorScheme;
+    return Container(width:double.infinity,padding:const EdgeInsets.all(21),
+      decoration:BoxDecoration(borderRadius:BorderRadius.circular(28),
+        gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[c.primary,Color.lerp(c.primary,c.tertiary,.48)!]),
+        boxShadow:[BoxShadow(color:c.primary.withValues(alpha:.2),
+          blurRadius:25,offset:const Offset(0,11))]),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Container(padding:const EdgeInsets.all(11),
+          decoration:BoxDecoration(color:Colors.white.withValues(alpha:.16),
+            borderRadius:BorderRadius.circular(16)),
+          child:const Icon(Icons.auto_stories_rounded,color:Colors.white,size:27)),
+        const SizedBox(height:17),
+        const Text('Make learning a team effort',
+          style:TextStyle(color:Colors.white,fontSize:22,height:1.15,
+            fontWeight:FontWeight.w900)),
+        const SizedBox(height:9),
+        const Text('Create a classroom, invite classmates and keep useful learning resources together.',
+          style:TextStyle(color:Colors.white,height:1.45,fontSize:14)),
+        const SizedBox(height:19),
+        LayoutBuilder(builder:(context,b) {
+          final a=FilledButton.icon(onPressed:busy?null:create,
+            style:FilledButton.styleFrom(backgroundColor:Colors.white,
+              foregroundColor:c.primary,minimumSize:const Size(0,48)),
+            icon:const Icon(Icons.add_rounded),label:const Text('Create classroom'));
+          final j=OutlinedButton.icon(onPressed:busy?null:join,
+            style:OutlinedButton.styleFrom(foregroundColor:Colors.white,
+              side:const BorderSide(color:Colors.white70),minimumSize:const Size(0,48)),
+            icon:const Icon(Icons.key_rounded),label:const Text('Join with code'));
+          return b.maxWidth>=340?Wrap(spacing:10,runSpacing:10,children:[a,j]):
+            Column(crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[a,const SizedBox(height:9),j]);
+        }),
+      ]));
+  }
+}
+
+class _Room extends StatelessWidget {
+  const _Room({required this.room,required this.like,required this.comments,
+    required this.share,required this.copy});
+  final Map<String,dynamic> room;
+  final VoidCallback like,comments,share;
+  final VoidCallback copy;
+  @override
+  Widget build(BuildContext context) {
+    final c=Theme.of(context).colorScheme;
+    final liked=room['liked']==true;
+    final desc=room['description'] as String? ?? '';
+    return Container(padding:const EdgeInsets.fromLTRB(15,16,15,10),
+      decoration:BoxDecoration(color:c.surface,borderRadius:BorderRadius.circular(23),
+        border:Border.all(color:c.outlineVariant.withValues(alpha:.55)),
+        boxShadow:[BoxShadow(color:c.shadow.withValues(alpha:.035),
+          blurRadius:15,offset:const Offset(0,5))]),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Container(width:47,height:47,
+            decoration:BoxDecoration(color:c.primaryContainer,
+              borderRadius:BorderRadius.circular(15)),
+            child:Icon(Icons.menu_book_rounded,color:c.onPrimaryContainer)),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(room['name'] as String? ?? 'Untitled classroom',
+              maxLines:2,overflow:TextOverflow.ellipsis,
+              style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
+            if(desc.trim().isNotEmpty) ...[
+              const SizedBox(height:5),
+              Text(desc,maxLines:3,overflow:TextOverflow.ellipsis,
+                style:TextStyle(color:c.onSurfaceVariant,height:1.35,fontSize:13)),
+            ],
+          ])),
+          IconButton(tooltip:'Share classroom',onPressed:share,
+            icon:const Icon(Icons.ios_share_rounded)),
+        ]),
+        const SizedBox(height:14),
+        InkWell(onTap:copy,borderRadius:BorderRadius.circular(13),
+          child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),
+            decoration:BoxDecoration(color:c.surfaceContainerHighest.withValues(alpha:.65),
+              borderRadius:BorderRadius.circular(13)),
+            child:Row(children:[
+              Icon(Icons.key_rounded,size:17,color:c.primary),
+              const SizedBox(width:8),
+              Expanded(child:Text('Invite code  '+(room['join_code'] as String? ?? ''),
+                style:TextStyle(color:c.onSurface,fontSize:12,fontWeight:FontWeight.w700))),
+              Icon(Icons.copy_rounded,size:17,color:c.primary),
+            ]))),
+        const SizedBox(height:8),
+        Divider(height:1,color:c.outlineVariant.withValues(alpha:.55)),
+        Row(children:[
+          TextButton.icon(onPressed:like,
+            style:TextButton.styleFrom(foregroundColor:liked?c.primary:c.onSurfaceVariant,
+              padding:const EdgeInsets.symmetric(horizontal:8)),
+            icon:Icon(liked?Icons.favorite_rounded:Icons.favorite_border_rounded,size:19),
+            label:Text((room['like_count']??0).toString())),
+          TextButton.icon(onPressed:comments,
+            style:TextButton.styleFrom(foregroundColor:c.onSurfaceVariant,
+              padding:const EdgeInsets.symmetric(horizontal:8)),
+            icon:const Icon(Icons.mode_comment_outlined,size:18),
+            label:Text((room['comment_count']??0).toString())),
+          const Spacer(),
+          TextButton.icon(onPressed:share,
+            style:TextButton.styleFrom(foregroundColor:c.onSurfaceVariant,
+              padding:const EdgeInsets.symmetric(horizontal:8)),
+            icon:const Icon(Icons.share_outlined,size:18),label:const Text('Share')),
+        ]),
+      ]));
+  }
+}
+
+class _Comments extends StatefulWidget {
+  const _Comments({required this.db,required this.roomId,
+    required this.roomName,required this.changed});
+  final SupabaseClient db; final String roomId,roomName;
+  final VoidCallback changed;
+  @override
+  State<_Comments> createState()=>_CommentsState();
+}
+class _CommentsState extends State<_Comments> {
+  final text=TextEditingController(); final focus=FocusNode();
+  late Future<List<Map<String,dynamic>>> future;
+  bool sending=false;
+  @override
+  void initState(){super.initState();future=load();}
+  Future<List<Map<String,dynamic>>> load() async {
+    final rows=await widget.db.from('classroom_comments')
+      .select('id,user_id,body,created_at').eq('classroom_id',widget.roomId)
+      .order('created_at');
+    return List<Map<String,dynamic>>.from(rows);
+  }
+  void refresh(){if(mounted){setState(()=>future=load());widget.changed();}}
+  Future<void> send() async {
+    final body=text.text.trim(), user=widget.db.auth.currentUser;
+    if(body.isEmpty||user==null||sending)return;
+    setState(()=>sending=true);
+    try{
+      await widget.db.from('classroom_comments').insert({
+        'classroom_id':widget.roomId,'user_id':user.id,'body':body});
+      text.clear();focus.unfocus();refresh();
+    }on PostgrestException catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.message)));
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Comment could not be sent. Try again.')));
+    }finally{if(mounted)setState(()=>sending=false);}
+  }
+  @override
+  void dispose(){text.dispose();focus.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context){
+    final c=Theme.of(context).colorScheme;
+    return Padding(padding:EdgeInsets.fromLTRB(18,4,18,
+      MediaQuery.of(context).viewInsets.bottom+16),
+      child:SizedBox(height:MediaQuery.of(context).size.height*.68,
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Classroom discussion',style:Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight:FontWeight.w900)),
+          const SizedBox(height:3),
+          Text(widget.roomName,maxLines:1,overflow:TextOverflow.ellipsis,
+            style:TextStyle(color:c.onSurfaceVariant,fontSize:13)),
+          const SizedBox(height:14),
+          Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:future,
+            builder:(context,s){
+              if(s.connectionState==ConnectionState.waiting)
+                return const Center(child:CircularProgressIndicator());
+              if(s.hasError)return Center(child:TextButton(
+                onPressed:()=>setState(()=>future=load()),
+                child:const Text('Could not load comments. Retry')));
+              final rows=s.data??[];
+              if(rows.isEmpty)return Center(child:Column(mainAxisSize:MainAxisSize.min,
+                children:[Icon(Icons.forum_outlined,size:38,color:c.onSurfaceVariant),
+                  const SizedBox(height:10),const Text('Start the discussion',
+                    style:TextStyle(fontWeight:FontWeight.w800)),
+                  const SizedBox(height:4),Text('Share a question or helpful thought.',
+                    style:TextStyle(color:c.onSurfaceVariant))]));
+              return ListView.separated(itemCount:rows.length,
+                separatorBuilder:(_,__)=>const SizedBox(height:10),
+                itemBuilder:(context,i){
+                  final row=rows[i];
+                  final mine=row['user_id']==widget.db.auth.currentUser?.id;
+                  return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    CircleAvatar(radius:17,backgroundColor:c.primaryContainer,
+                      child:Icon(mine?Icons.person_rounded:Icons.school_rounded,size:17)),
+                    const SizedBox(width:9),
+                    Expanded(child:Container(padding:const EdgeInsets.all(12),
+                      decoration:BoxDecoration(color:c.surfaceContainerHighest.withValues(alpha:.55),
+                        borderRadius:BorderRadius.circular(15)),
+                      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(mine?'You':'Classroom member',
+                          style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
+                        const SizedBox(height:5),
+                        Text(row['body'] as String? ?? '',
+                          style:const TextStyle(height:1.35)),
+                      ]))),
+                  ]);
+                });
+            })),
+          const SizedBox(height:12),
+          Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+            Expanded(child:TextField(controller:text,focusNode:focus,
+              minLines:1,maxLines:4,maxLength:1000,
+              textCapitalization:TextCapitalization.sentences,
+              decoration:InputDecoration(hintText:'Write a comment...',counterText:'',
+                filled:true,fillColor:c.surfaceContainerHighest.withValues(alpha:.55),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(17),
+                  borderSide:BorderSide.none)),
+              onSubmitted:(_)=>send())),
+            const SizedBox(width:8),
+            IconButton.filled(onPressed:sending?null:send,tooltip:'Send comment',
+              icon:sending?const SizedBox(width:18,height:18,
+                child:CircularProgressIndicator(strokeWidth:2)):
+                const Icon(Icons.send_rounded)),
+          ]),
+        ])));
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon,required this.title,required this.detail,this.action});
+  final IconData icon;final String title,detail;final Widget? action;
+  @override
+  Widget build(BuildContext context){
+    final c=Theme.of(context).colorScheme;
+    return Container(width:double.infinity,
+      padding:const EdgeInsets.symmetric(vertical:30,horizontal:20),
+      decoration:BoxDecoration(color:c.surfaceContainerLow,
+        borderRadius:BorderRadius.circular(22),
+        border:Border.all(color:c.outlineVariant.withValues(alpha:.5))),
+      child:Column(children:[
+        Icon(icon,size:38,color:c.primary),const SizedBox(height:12),
+        Text(title,textAlign:TextAlign.center,
+          style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+        const SizedBox(height:6),
+        Text(detail,textAlign:TextAlign.center,
+          style:TextStyle(color:c.onSurfaceVariant,height:1.4)),
+        if(action!=null)...[const SizedBox(height:8),action!],
+      ]));
+  }
 }
