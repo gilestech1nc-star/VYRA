@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../settings/settings_screen.dart';
@@ -188,13 +189,10 @@ class ConnectScreenState extends State<ConnectScreen> {
                 ),
               ],
               const SizedBox(height: 8),
-              Row(children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet), icon: const Icon(Icons.photo_outlined), label: const Text('Photo')),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet), icon: const Icon(Icons.video_library_outlined), label: const Text('Video')),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet, source: ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Camera photo')),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet, source: ImageSource.camera), icon: const Icon(Icons.videocam_outlined), label: const Text('Record video')),
               ]),
               const SizedBox(height: 12),
@@ -386,22 +384,54 @@ class _PostCard extends StatefulWidget {
 
 class _PostCardState extends State<_PostCard> {
   bool? _liked;
+  bool _saved = false;
   int? _likes;
 
   Future<void> _loadLikeState() async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
     final postId = widget.post['id'] as String;
-    final rows = await Supabase.instance.client.from('post_likes').select('user_id').eq('post_id', postId);
+    final rows = await client.from('post_likes').select('user_id').eq('post_id', postId);
+    final saves = user == null ? <dynamic>[] : await client.from('post_saves').select('post_id').eq('post_id', postId).eq('user_id', user.id);
     if (!mounted) return;
     setState(() {
       _likes = rows.length;
-      _liked = rows.any((row) => row['user_id'] == user.id);
+      _liked = rows.any((row) => row['user_id'] == user?.id);
+      _saved = saves.isNotEmpty;
     });
   }
 
   @override
   void initState() { super.initState(); _loadLikeState(); }
+
+  Future<void> _toggleSave() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) {
+      await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+        useSafeArea: true, showDragHandle: true, builder: (_) => const AuthScreen());
+      return;
+    }
+    try {
+      if (_saved) {
+        await client.from('post_saves').delete().eq('post_id', widget.post['id'] as String).eq('user_id', user.id);
+      } else {
+        await client.from('post_saves').insert({'post_id': widget.post['id'], 'user_id': user.id});
+      }
+      if (mounted) setState(() => _saved = !_saved);
+    } on PostgrestException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _sharePost() async {
+    final body = (widget.post['body'] as String? ?? '').trim();
+    try {
+      await Share.share('VYRA post by ${widget.author}\n\n${body.isEmpty ? 'Open VYRA to view this post.' : body}');
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sharing is unavailable right now.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -437,12 +467,11 @@ class _PostCardState extends State<_PostCard> {
           PostMedia(url: widget.post['media_url'] as String),
         ],
         const SizedBox(height: 12),
-        Row(children: [
+        Wrap(spacing: 17, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           _Action(icon: _liked == true ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked == true ? colors.error : colors.onSurfaceVariant, label: _likes?.toString() ?? 'Like', onTap: () async { final changed = await widget.onLike(postId, _liked == true); if (changed && mounted) { setState(() { _liked = !(_liked ?? false); _likes = (_likes ?? 0) + (_liked == true ? 1 : -1); }); } }),
-          const SizedBox(width: 20),
           _Action(icon: Icons.chat_bubble_outline_rounded, label: 'Comment', onTap: () => widget.onComment(postId)),
-          const Spacer(),
-          Icon(Icons.public_rounded, size: 16, color: colors.onSurfaceVariant),
+          _Action(icon: _saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: _saved ? colors.primary : null, label: 'Save', onTap: _toggleSave),
+          _Action(icon: Icons.share_outlined, label: 'Share', onTap: _sharePost),
         ]),
       ]),
     );
