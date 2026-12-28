@@ -68,9 +68,38 @@ jobs:
         run: |
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
+      - name: Verify final Android embedding manifest after asset generation
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml").resolve()
+          print(f"Working directory: {Path.cwd()}")
+          print(f"Flutter app manifest: {manifest}")
+          if not manifest.is_file():
+              raise SystemExit("Flutter app manifest is missing immediately before build")
+          root = ET.parse(manifest).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Flutter app manifest has no application element")
+          app_name = app.get(android + "name")
+          values = [
+              node.get(android + "value")
+              for node in root.iter("meta-data")
+              if node.get(android + "name") == "flutterEmbedding"
+          ]
+          print(f"Final application android:name: {app_name!r}")
+          print(f"Final flutterEmbedding values: {values!r}")
+          print(ET.tostring(root, encoding="unicode"))
+          if app_name == "io.flutter.app.FlutterApplication" or "2" not in values:
+              raise SystemExit("Final Android manifest has reverted to the legacy embedding")
+          PY
       - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - run: flutter test --no-pub
-      - run: flutter build apk --release
+      - name: Build Android APK with verbose Flutter diagnostics
+        run: flutter build apk --release --verbose
       - uses: actions/upload-artifact@v4
         with:
           name: vyra-android-apk
