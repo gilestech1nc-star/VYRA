@@ -262,11 +262,10 @@ class _VyraHomeState extends State<VyraHome> {
     if ((index == 3 || index == 4) && !await _requireAccount()) return;
     if (mounted) {
       setState(() => _selectedIndex = index);
-      if (index == 4) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          ProfileScreen.navigatorKey.currentState?.refresh();
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (index == 0) ConnectScreen.navigatorKey.currentState?.refreshFeed();
+        if (index == 4) ProfileScreen.navigatorKey.currentState?.refresh();
+      });
     }
   }
 
