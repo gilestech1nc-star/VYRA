@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_screen.dart';
 
@@ -189,6 +190,10 @@ class _LearnScreenState extends State<LearnScreen> {
           const SizedBox(height: 22),
           _Hero(busy: busy, create: createRoom, join: joinRoom),
           const SizedBox(height: 28),
+          const _MeetingsPanel(),
+          const SizedBox(height: 28),
+          Text('Your classrooms', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
           Row(children: [
             Expanded(child: Text('Your classrooms',
               style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
@@ -466,6 +471,122 @@ class _Empty extends StatelessWidget {
         Text(detail,textAlign:TextAlign.center,
           style:TextStyle(color:c.onSurfaceVariant,height:1.4)),
         if(action!=null)...[const SizedBox(height:8),action!],
+      ]));
+  }
+}
+
+
+class _MeetingsPanel extends StatefulWidget {
+  const _MeetingsPanel();
+  @override State<_MeetingsPanel> createState()=>_MeetingsPanelState();
+}
+class _MeetingsPanelState extends State<_MeetingsPanel>{
+  final db=Supabase.instance.client;
+  late Future<List<Map<String,dynamic>>> future;
+  bool busy=false;
+  @override void initState(){super.initState();future=load();}
+  Future<List<Map<String,dynamic>>> load() async {
+    if(db.auth.currentUser==null)return [];
+    final rows=await db.from('study_meetings')
+      .select('id,title,agenda,starts_at,meeting_url,host_id')
+      .gte('starts_at',DateTime.now().toUtc().toIso8601String())
+      .order('starts_at').limit(25);
+    return List<Map<String,dynamic>>.from(rows);
+  }
+  void reload(){if(mounted)setState(()=>future=load());}
+  void note(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> create() async {
+    if(db.auth.currentUser==null){
+      await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,
+        showDragHandle:true,builder:(_)=>const AuthScreen());
+      if(db.auth.currentUser==null)return;
+    }
+    final title=TextEditingController(),agenda=TextEditingController(),url=TextEditingController();
+    DateTime starts=DateTime.now().add(const Duration(hours:1));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('Schedule a study meeting'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:title,maxLength:120,decoration:const InputDecoration(labelText:'Meeting title')),
+        TextField(controller:agenda,maxLength:1000,maxLines:3,decoration:const InputDecoration(labelText:'Agenda (optional)')),
+        TextField(controller:url,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'Meeting link (optional)')),
+        OutlinedButton.icon(onPressed:() async {
+          final d=await showDatePicker(context:ctx,initialDate:starts,minDate:DateTime.now(),
+            firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));
+          if(d==null)return;
+          final tm=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(starts));
+          if(tm!=null)setDialog(()=>starts=DateTime(d.year,d.month,d.day,tm.hour,tm.minute));
+        },icon:const Icon(Icons.calendar_month_rounded),
+          label:Text('${MaterialLocalizations.of(ctx).formatFullDate(starts)} · ${TimeOfDay.fromDateTime(starts).format(ctx)}')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Schedule'))],
+    )));
+    if(ok==true&&title.text.trim().length>=3){
+      setState(()=>busy=true);
+      try{
+        await db.from('study_meetings').insert({'host_id':db.auth.currentUser!.id,
+          'title':title.text.trim(),'agenda':agenda.text.trim(),
+          'starts_at':starts.toUtc().toIso8601String(),
+          'meeting_url':url.text.trim().isEmpty?null:url.text.trim()});
+        reload();note('Study meeting scheduled.');
+      }on PostgrestException catch(e){note(e.message);}
+      catch(_){note('Could not schedule the meeting.');}
+      finally{if(mounted)setState(()=>busy=false);}
+    }
+    title.dispose();agenda.dispose();url.dispose();
+  }
+  Future<void> open(Map<String,dynamic> row) async {
+    final raw=(row['meeting_url'] as String?)?.trim()??'';
+    final uri=Uri.tryParse(raw);
+    if(uri==null||!['https','http'].contains(uri.scheme)){note('The host has not added a valid meeting link.');return;}
+    try{if(!await launchUrl(uri,mode:LaunchMode.externalApplication))note('Could not open the meeting link.');}
+    catch(_){note('Could not open the meeting link.');}
+  }
+  @override Widget build(BuildContext context){
+    final c=Theme.of(context).colorScheme;
+    return Container(padding:const EdgeInsets.all(16),
+      decoration:BoxDecoration(color:c.surface,borderRadius:BorderRadius.circular(22),
+        border:Border.all(color:c.outlineVariant.withValues(alpha:.55))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          Container(width:42,height:42,decoration:BoxDecoration(color:c.secondaryContainer,borderRadius:BorderRadius.circular(14)),
+            child:Icon(Icons.video_call_rounded,color:c.onSecondaryContainer)),
+          const SizedBox(width:10),
+          const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Study meetings',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+            Text('Plan a focused session and meet live.',style:TextStyle(fontSize:11)),
+          ])),
+          FilledButton.tonalIcon(onPressed:busy?null:create,icon:const Icon(Icons.add_rounded,size:18),label:const Text('Schedule')),
+        ]),
+        const SizedBox(height:12),
+        FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,s){
+          if(s.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.all(12),
+            child:Center(child:SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))));
+          if(s.hasError)return TextButton(onPressed:reload,child:const Text('Could not load meetings · Retry'));
+          final rows=s.data??[];
+          if(rows.isEmpty)return Text('No upcoming meetings yet. Create one and add your meeting link.',
+            style:TextStyle(color:c.onSurfaceVariant,height:1.4,fontSize:13));
+          return Column(children:rows.map((row){
+            final when=DateTime.tryParse(row['starts_at'] as String? ?? '')?.toLocal();
+            final url=(row['meeting_url'] as String?)?.trim()??'';
+            return Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(12),
+              decoration:BoxDecoration(color:c.surfaceContainerLow,borderRadius:BorderRadius.circular(16)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(row['title'] as String? ?? 'Study meeting',style:const TextStyle(fontWeight:FontWeight.w800)),
+                if((row['agenda'] as String? ?? '').isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
+                  child:Text(row['agenda'] as String,maxLines:2,overflow:TextOverflow.ellipsis,
+                    style:TextStyle(color:c.onSurfaceVariant,fontSize:12))),
+                Row(children:[
+                  Icon(Icons.schedule_rounded,size:15,color:c.primary),const SizedBox(width:5),
+                  Expanded(child:Text(when==null?'Time unavailable':'${MaterialLocalizations.of(context).formatMediumDate(when)} · ${TimeOfDay.fromDateTime(when).format(context)}',
+                    style:TextStyle(fontSize:12,color:c.onSurfaceVariant))),
+                  TextButton.icon(onPressed:()=>open(row),
+                    icon:Icon(url.isEmpty?Icons.link_off_rounded:Icons.video_camera_front_rounded,size:17),
+                    label:Text(url.isEmpty?'No link':'Join')),
+                ]),
+              ]));
+          }).toList());
+        }),
       ]));
   }
 }
