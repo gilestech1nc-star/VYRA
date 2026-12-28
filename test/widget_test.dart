@@ -1,19 +1,16 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vyra/app/vyra_app.dart';
+import 'package:vyra/features/auth/auth_screen.dart';
 
 void main() {
-  testWidgets('VYRA home switches between its three main areas', (tester) async {
-    await tester.pumpWidget(const VyraHome());
+  testWidgets('VYRA sign-in screen can switch to account creation', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
 
-    expect(find.text('VYRA'), findsOneWidget);
-    expect(find.text('Your people, your space.'), findsOneWidget);
-
-    await tester.tap(find.text('Learn').last);
+    expect(find.text('Welcome back.'), findsOneWidget);
+    await tester.tap(find.text('New to VYRA? Create an account'));
     await tester.pumpAndSettle();
-    expect(find.text('Learn together.'), findsOneWidget);
 
-    await tester.tap(find.text('Discover').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Discover something new.'), findsOneWidget);
+    expect(find.text('Join your world.'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
   });
 }
