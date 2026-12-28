@@ -114,8 +114,8 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
     final input = TextEditingController();
     final code = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Join a room'),
-      content: TextField(controller: input, textCapitalization: TextCapitalization.characters, maxLength: 6,
-        decoration: const InputDecoration(labelText: '6-character room code')),
+      content: TextField(controller: input, textCapitalization: TextCapitalization.characters, maxLength: 9,
+        decoration: const InputDecoration(labelText: 'Room code (e.g. VYRA-4821)')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, input.text.trim()), child: const Text('Find room')),
