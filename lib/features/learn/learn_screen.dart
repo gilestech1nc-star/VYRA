@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../auth/auth_screen.dart';
 
 class LearnScreen extends StatefulWidget {
   const LearnScreen({super.key});
@@ -16,7 +19,20 @@ class _LearnScreenState extends State<LearnScreen> {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<bool> _requireAccount() async {
+    if (_client.auth.currentUser != null) return true;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const AuthScreen(),
+    );
+    return _client.auth.currentUser != null;
+  }
+
   Future<void> _createClassroom() async {
+    if (!await _requireAccount()) return;
     final name = TextEditingController();
     final description = TextEditingController();
     final result = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
@@ -45,6 +61,7 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Future<void> _joinClassroom() async {
+    if (!await _requireAccount()) return;
     final code = TextEditingController();
     final result = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Join a classroom'),
@@ -124,7 +141,7 @@ class _LearnScreenState extends State<LearnScreen> {
                       const SizedBox(height: 5),
                       Text('Invite code: ${room['join_code']}', style: TextStyle(color: colors.primary, fontWeight: FontWeight.w700, fontSize: 12)),
                     ])),
-                    IconButton(tooltip: 'Copy invitation code', onPressed: () { final code = room['join_code'] as String; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Classroom code: $code'))); }, icon: const Icon(Icons.copy_rounded)),
+                    IconButton(tooltip: 'Copy invitation code', onPressed: () async { final code = room['join_code'] as String; await Clipboard.setData(ClipboardData(text: code)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invitation code copied.'))); }, icon: const Icon(Icons.copy_rounded)),
                   ]),
                 ),
               )).toList());
