@@ -193,7 +193,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                         Icon(Icons.videocam_off_rounded, size: 46, color: Colors.white54),
                         SizedBox(height: 10), Text('Waiting for video connection', style: TextStyle(color: Colors.white70)),
                       ]))),
-                  if (media != null && media.remoteVideos.length > 1)
+                  if (media != null && widget.isHost && media.remoteVideos.isNotEmpty)
+                    SizedBox(height: 190, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(10),
+                      children: media.remoteVideos.map((r) => Padding(padding: const EdgeInsets.only(right: 8), child: _videoTile(r))).toList())),
+                  if (media != null && !widget.isHost && media.hasLocalMedia)
+                    Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Align(
+                      alignment: Alignment.centerRight, child: SizedBox(width: 112, child: _videoTile(media.localRenderer)))),
+                  if (media != null && !widget.isHost && media.remoteVideos.length > 1)
                     SizedBox(height: 190, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(10),
                       children: media.remoteVideos.skip(1).map((r) => Padding(padding: const EdgeInsets.only(right: 8), child: _videoTile(r))).toList())),
                   if (widget.isHost) ...[
