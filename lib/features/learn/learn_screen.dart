@@ -346,106 +346,112 @@ class _Room extends StatelessWidget {
 }
 
 class _Comments extends StatefulWidget {
-  const _Comments({required this.db,required this.roomId,
-    required this.roomName,required this.changed});
-  final SupabaseClient db; final String roomId,roomName;
-  final VoidCallback changed;
-  @override
-  State<_Comments> createState()=>_CommentsState();
+  const _Comments({required this.db,required this.roomId,required this.roomName,required this.changed});
+  final SupabaseClient db;final String roomId,roomName;final VoidCallback changed;
+  @override State<_Comments> createState()=>_CommentsState();
 }
-class _CommentsState extends State<_Comments> {
-  final text=TextEditingController(); final focus=FocusNode();
+class _CommentsState extends State<_Comments>{
+  final text=TextEditingController();
   late Future<List<Map<String,dynamic>>> future;
   bool sending=false;
-  @override
-  void initState(){super.initState();future=load();}
+  @override void initState(){super.initState();future=load();}
   Future<List<Map<String,dynamic>>> load() async {
     final rows=await widget.db.from('classroom_comments')
-      .select('id,user_id,body,created_at').eq('classroom_id',widget.roomId)
-      .order('created_at');
+      .select('id,user_id,body,created_at,edited_at').eq('classroom_id',widget.roomId).order('created_at');
     return List<Map<String,dynamic>>.from(rows);
   }
-  void refresh(){if(mounted){setState(()=>future=load());widget.changed();}}
+  void refresh(){if(mounted)setState(()=>future=load());widget.changed();}
+  void note(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> send() async {
-    final body=text.text.trim(), user=widget.db.auth.currentUser;
+    final body=text.text.trim(),user=widget.db.auth.currentUser;
     if(body.isEmpty||user==null||sending)return;
     setState(()=>sending=true);
-    try{
-      await widget.db.from('classroom_comments').insert({
-        'classroom_id':widget.roomId,'user_id':user.id,'body':body});
-      text.clear();focus.unfocus();refresh();
-    }on PostgrestException catch(e){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.message)));
-    }catch(_){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Comment could not be sent. Try again.')));
-    }finally{if(mounted)setState(()=>sending=false);}
+    try{await widget.db.from('classroom_comments').insert({'classroom_id':widget.roomId,'user_id':user.id,'body':body});
+      text.clear();refresh();}
+    on PostgrestException catch(e){note(e.message);}
+    catch(_){note('Comment could not be sent.');}
+    finally{if(mounted)setState(()=>sending=false);}
   }
-  @override
-  void dispose(){text.dispose();focus.dispose();super.dispose();}
-  @override
-  Widget build(BuildContext context){
+  Future<void> menu(Map<String,dynamic> row) async {
+    if(row['user_id']!=widget.db.auth.currentUser?.id)return;
+    final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+      builder:(c)=>SafeArea(child:Wrap(children:[
+        ListTile(leading:const Icon(Icons.edit_outlined),title:const Text('Edit comment'),onTap:()=>Navigator.pop(c,'edit')),
+        ListTile(leading:const Icon(Icons.delete_outline,color:Colors.red),title:const Text('Delete comment'),onTap:()=>Navigator.pop(c,'delete')),
+      ])));
+    if(choice=='edit')await edit(row);
+    if(choice=='delete')await delete(row);
+  }
+  Future<void> edit(Map<String,dynamic> row) async {
+    final ctl=TextEditingController(text:row['body'] as String? ?? '');
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Edit comment'),content:TextField(controller:ctl,minLines:2,maxLines:5,maxLength:1000),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));
+    final body=ctl.text.trim();ctl.dispose();
+    if(ok!=true||body.isEmpty)return;
+    try{await widget.db.from('classroom_comments').update({'body':body,'edited_at':DateTime.now().toUtc().toIso8601String()})
+      .eq('id',row['id'] as String).eq('user_id',widget.db.auth.currentUser!.id);refresh();}
+    on PostgrestException catch(e){note(e.message);}
+    catch(_){note('Could not update your comment.');}
+  }
+  Future<void> delete(Map<String,dynamic> row) async {
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Delete comment?'),content:const Text('This comment will be removed.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));
+    if(ok!=true)return;
+    try{await widget.db.from('classroom_comments').delete().eq('id',row['id'] as String)
+      .eq('user_id',widget.db.auth.currentUser!.id);refresh();}
+    on PostgrestException catch(e){note(e.message);}
+    catch(_){note('Could not delete your comment.');}
+  }
+  @override void dispose(){text.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
     final c=Theme.of(context).colorScheme;
-    return Padding(padding:EdgeInsets.fromLTRB(18,4,18,
-      MediaQuery.of(context).viewInsets.bottom+16),
+    return Padding(padding:EdgeInsets.fromLTRB(18,4,18,MediaQuery.of(context).viewInsets.bottom+16),
       child:SizedBox(height:MediaQuery.of(context).size.height*.68,
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('Classroom discussion',style:Theme.of(context).textTheme.titleLarge
-            ?.copyWith(fontWeight:FontWeight.w900)),
-          const SizedBox(height:3),
-          Text(widget.roomName,maxLines:1,overflow:TextOverflow.ellipsis,
+          Text('Classroom discussion',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+          const SizedBox(height:3),Text(widget.roomName,maxLines:1,overflow:TextOverflow.ellipsis,
             style:TextStyle(color:c.onSurfaceVariant,fontSize:13)),
           const SizedBox(height:14),
-          Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:future,
-            builder:(context,s){
-              if(s.connectionState==ConnectionState.waiting)
-                return const Center(child:CircularProgressIndicator());
-              if(s.hasError)return Center(child:TextButton(
-                onPressed:()=>setState(()=>future=load()),
-                child:const Text('Could not load comments. Retry')));
-              final rows=s.data??[];
-              if(rows.isEmpty)return Center(child:Column(mainAxisSize:MainAxisSize.min,
-                children:[Icon(Icons.forum_outlined,size:38,color:c.onSurfaceVariant),
-                  const SizedBox(height:10),const Text('Start the discussion',
-                    style:TextStyle(fontWeight:FontWeight.w800)),
-                  const SizedBox(height:4),Text('Share a question or helpful thought.',
-                    style:TextStyle(color:c.onSurfaceVariant))]));
-              return ListView.separated(itemCount:rows.length,
-                separatorBuilder:(_,__)=>const SizedBox(height:10),
-                itemBuilder:(context,i){
-                  final row=rows[i];
-                  final mine=row['user_id']==widget.db.auth.currentUser?.id;
-                  return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,s){
+            if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+            if(s.hasError)return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load comments. Retry')));
+            final rows=s.data??[];
+            if(rows.isEmpty)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Icon(Icons.forum_outlined,size:38,color:c.onSurfaceVariant),const SizedBox(height:10),
+              const Text('Start the discussion',style:TextStyle(fontWeight:FontWeight.w800)),
+              Text('Share a question or helpful thought.',style:TextStyle(color:c.onSurfaceVariant))]));
+            return ListView.separated(itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:10),
+              itemBuilder:(context,i){final row=rows[i],mine=row['user_id']==widget.db.auth.currentUser?.id;
+                return InkWell(onTap:mine?()=>menu(row):null,borderRadius:BorderRadius.circular(15),
+                  child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
                     CircleAvatar(radius:17,backgroundColor:c.primaryContainer,
                       child:Icon(mine?Icons.person_rounded:Icons.school_rounded,size:17)),
                     const SizedBox(width:9),
                     Expanded(child:Container(padding:const EdgeInsets.all(12),
-                      decoration:BoxDecoration(color:c.surfaceContainerHighest.withValues(alpha:.55),
-                        borderRadius:BorderRadius.circular(15)),
+                      decoration:BoxDecoration(color:c.surfaceContainerHighest.withValues(alpha:.55),borderRadius:BorderRadius.circular(15)),
                       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                        Text(mine?'You':'Classroom member',
-                          style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
-                        const SizedBox(height:5),
-                        Text(row['body'] as String? ?? '',
-                          style:const TextStyle(height:1.35)),
+                        Row(children:[Expanded(child:Text(mine?'You':'Classroom member',
+                          style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12))),
+                          if(mine)Icon(Icons.more_horiz_rounded,size:17,color:c.onSurfaceVariant)]),
+                        const SizedBox(height:5),Text(row['body'] as String? ?? '',style:const TextStyle(height:1.35)),
+                        if(row['edited_at']!=null)Text('Edited',style:TextStyle(fontSize:10,color:c.onSurfaceVariant)),
                       ]))),
-                  ]);
-                });
-            })),
+                  ]));});
+          })),
           const SizedBox(height:12),
           Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-            Expanded(child:TextField(controller:text,focusNode:focus,
-              minLines:1,maxLines:4,maxLength:1000,
+            Expanded(child:TextField(controller:text,minLines:1,maxLines:4,maxLength:1000,
               textCapitalization:TextCapitalization.sentences,
-              decoration:InputDecoration(hintText:'Write a comment...',counterText:'',
-                filled:true,fillColor:c.surfaceContainerHighest.withValues(alpha:.55),
-                border:OutlineInputBorder(borderRadius:BorderRadius.circular(17),
-                  borderSide:BorderSide.none)),
+              decoration:InputDecoration(hintText:'Write a comment...',counterText:'',filled:true,
+                fillColor:c.surfaceContainerHighest.withValues(alpha:.55),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(17),borderSide:BorderSide.none)),
               onSubmitted:(_)=>send())),
-            const SizedBox(width:8),
-            IconButton.filled(onPressed:sending?null:send,tooltip:'Send comment',
-              icon:sending?const SizedBox(width:18,height:18,
-                child:CircularProgressIndicator(strokeWidth:2)):
+            const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,
+              tooltip:'Send comment',icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):
                 const Icon(Icons.send_rounded)),
           ]),
         ])));
