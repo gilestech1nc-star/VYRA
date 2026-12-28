@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -20,6 +21,8 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
   bool _loading = true, _failed = false, _muted = false, _liked = false, _saved = false, _following = false, _busy = false;
   int _likes = 0;
   String? _error;
+  bool _heartVisible = false;
+  Timer? _heartTimer;
   Map<String, dynamic> get _post => widget.posts[_index];
 
   @override
@@ -66,6 +69,13 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
         _following = follows.isNotEmpty;
       });
     } catch (_) {}
+  }
+
+  void _doubleTapLike() {
+    _toggleLike();
+    _heartTimer?.cancel();
+    setState(() => _heartVisible = true);
+    _heartTimer = Timer(const Duration(milliseconds: 650), () { if (mounted) setState(() => _heartVisible = false); });
   }
 
   Future<void> _toggleLike() async {
@@ -163,6 +173,7 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _heartTimer?.cancel();
     _pages.dispose();
     _video?.dispose();
     super.dispose();
@@ -181,10 +192,14 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
     return Scaffold(backgroundColor: Colors.black, body: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () { if (controller != null && controller.value.isInitialized) setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); },
-      onDoubleTap: _toggleLike,
+      onDoubleTap: _doubleTapLike,
       child: Stack(fit: StackFit.expand, children: [
         PageView.builder(controller: _pages, scrollDirection: Axis.vertical, itemCount: widget.posts.length,
           onPageChanged: _onPage, itemBuilder: (_, i) => const ColoredBox(color: Colors.black)),
+        if (_heartVisible) Center(child: IgnorePointer(child: AnimatedScale(
+          scale: _heartVisible ? 1 : .5, duration: const Duration(milliseconds: 180),
+          child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 96),
+        ))),
         if (_loading) const Center(child: CircularProgressIndicator(color: Colors.white))
         else if (_failed) Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 42), const SizedBox(height: 12),
