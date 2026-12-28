@@ -1,4 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
+import '../../app/vyra_app.dart';
 
 class ConnectScreen extends StatelessWidget {
   const ConnectScreen({super.key});
@@ -6,176 +10,143 @@ class ConnectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
-    return SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            title: const Text(
-              'VYRA',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.4),
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        SliverAppBar(
+          floating: true,
+          title: const VyraBrand(size: 34),
+          actions: [
+            IconButton(
+              onPressed: () {},
+              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: 'Notifications',
             ),
-            actions: [
-              IconButton(
-                tooltip: 'Notifications',
-                onPressed: () {},
-                icon: const Icon(Icons.notifications_none_rounded),
+            const SizedBox(width: 8),
+          ],
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 118),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              Text('Your people, your space.',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1.1,
+                      )),
+              const SizedBox(height: 8),
+              Text('Stay close to the conversations that matter.',
+                  style: TextStyle(color: colors.onSurfaceVariant, fontSize: 15)),
+              const SizedBox(height: 22),
+              const TextField(
+                decoration: InputDecoration(
+                  hintText: 'Search people, groups and communities',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
               ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  'Your people, your space.',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Stay close to the conversations that matter.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                ),
-                const SizedBox(height: 22),
-                TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search people, groups and communities',
-                    prefixIcon: Icon(Icons.search_rounded),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _SectionHeading(
-                  title: 'Your communities',
-                  action: 'Explore',
-                  onTap: () {},
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 25,
-                          backgroundColor: colors.primaryContainer,
-                          child: Icon(
-                            Icons.groups_rounded,
-                            color: colors.onPrimaryContainer,
-                          ),
+              const SizedBox(height: 26),
+              _SectionTitle(title: 'Your communities', action: 'Explore'),
+              const SizedBox(height: 14),
+              _GlassPanel(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF236BFA), Color(0xFF9B35E8), Color(0xFFEF329A)],
                         ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Find your community',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              SizedBox(height: 4),
-                              Text('Join conversations around your interests.'),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                      ],
+                      ),
+                      child: const Icon(Icons.groups_rounded, color: Colors.white, size: 28),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Find your community', style: TextStyle(fontWeight: FontWeight.w800)),
+                          SizedBox(height: 5),
+                          Text('Meet people who share your interests.',
+                              style: TextStyle(fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                  ],
                 ),
-                const SizedBox(height: 26),
-                const _SectionHeading(title: 'Recent conversations'),
-                const SizedBox(height: 10),
-                const _ConversationTile(
-                  initials: 'VT',
-                  title: 'VYRA Community',
-                  message: 'Your next conversation starts here.',
-                  time: 'New',
-                ),
-                const Divider(height: 1),
-                const _ConversationTile(
-                  initials: 'ST',
-                  title: 'Study Circle',
-                  message: 'Create a group with your classmates.',
-                  time: 'Start',
-                ),
-              ]),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    this.action,
-    this.onTap,
-  });
-
-  final String title;
-  final String? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              ),
+              const SizedBox(height: 28),
+              const _SectionTitle(title: 'Recent conversations'),
+              const SizedBox(height: 12),
+              const _ChatRow(initials: 'VC', title: 'VYRA Community',
+                  message: 'Your next conversation starts here.', time: 'New'),
+              const Divider(height: 22),
+              const _ChatRow(initials: 'SC', title: 'Study Circle',
+                  message: 'Create a group with your classmates.', time: 'Start'),
+            ]),
           ),
         ),
-        if (action != null)
-          TextButton(onPressed: onTap, child: Text(action!)),
       ],
     );
   }
 }
 
-class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({
-    required this.initials,
-    required this.title,
-    required this.message,
-    required this.time,
-  });
-
-  final String initials;
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, this.action});
   final String title;
-  final String message;
-  final String time;
+  final String? action;
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+          if (action != null) TextButton(onPressed: () {}, child: Text(action!)),
+        ],
+      );
+}
 
+class _GlassPanel extends StatelessWidget {
+  const _GlassPanel({required this.child});
+  final Widget child;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: colors.outlineVariant.withValues(alpha: .38)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
 
+class _ChatRow extends StatelessWidget {
+  const _ChatRow({required this.initials, required this.title, required this.message, required this.time});
+  final String initials, title, message, time;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(vertical: 7),
+      contentPadding: const EdgeInsets.symmetric(vertical: 5),
       leading: CircleAvatar(
-        backgroundColor: colors.secondaryContainer,
-        foregroundColor: colors.onSecondaryContainer,
-        child: Text(initials, style: const TextStyle(fontWeight: FontWeight.w700)),
+        radius: 25,
+        backgroundColor: colors.primaryContainer,
+        foregroundColor: colors.onPrimaryContainer,
+        child: Text(initials, style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(message),
-      trailing: Text(
-        time,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.primary,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Text(time, style: TextStyle(color: colors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
 }
