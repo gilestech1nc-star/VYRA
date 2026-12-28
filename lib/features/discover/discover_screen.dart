@@ -14,16 +14,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   final _client = Supabase.instance.client;
   final _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _creators;
-  String _topic = 'All';
-
-  static const _topics = [
-    ('All', Icons.grid_view_rounded),
-    ('Creative', Icons.palette_outlined),
-    ('Technology', Icons.memory_rounded),
-    ('Learning', Icons.lightbulb_outline_rounded),
-    ('Culture', Icons.public_rounded),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -166,24 +156,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _topics.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final topic = _topics[index];
-                      final selected = _topic == topic.$1;
-                      return ChoiceChip(
-                        selected: selected,
-                        avatar: Icon(topic.$2, size: 17),
-                        label: Text(topic.$1),
-                        onSelected: (_) => setState(() => _topic = topic.$1),
-                      );
-                    },
-                  ),
-                ),
                 const SizedBox(height: 24),
                 Container(
                   padding: const EdgeInsets.all(20),
