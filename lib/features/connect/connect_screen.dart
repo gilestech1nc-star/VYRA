@@ -22,6 +22,11 @@ class ConnectScreen extends StatefulWidget {
 
 class ConnectScreenState extends State<ConnectScreen> {
   void openComposer() => _openComposer();
+  Future<void> refreshFeed() async {
+    final next = _loadFeed();
+    if (mounted) setState(() => _feedFuture = next);
+    try { await next; } catch (_) {}
+  }
   final _client = Supabase.instance.client;
   final _composer = TextEditingController();
   final _picker = ImagePicker();
