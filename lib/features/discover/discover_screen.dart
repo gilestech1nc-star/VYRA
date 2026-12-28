@@ -209,8 +209,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> with SingleTickerProvid
         colors: [colors.primary, Color.lerp(colors.primary, colors.tertiary, .58)!])),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: Colors.white, size: 27), const SizedBox(height: 15),
-        Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 7), Text(subtitle, style: const TextStyle(color: Colors.white, height: 1.35)),
+        Text(title, softWrap: true, maxLines: 3, overflow: TextOverflow.visible, style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 7), Text(subtitle, softWrap: true, style: const TextStyle(color: Colors.white, height: 1.35)),
       ]));
   }
 
@@ -283,7 +283,7 @@ class _GridSkeleton extends StatelessWidget {
   const _GridSkeleton();
   @override
   Widget build(BuildContext context) => GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: const EdgeInsets.only(top: 12),
-    itemCount: 6, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 5, mainAxisSpacing: 5, childAspectRatio: .68),
+    itemCount: 6, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: .78),
     itemBuilder: (_, __) => Container(decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10))));
 }
 
