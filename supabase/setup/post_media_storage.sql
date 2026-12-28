@@ -44,3 +44,53 @@ begin
   end if;
 end
 $$;
+
+
+-- Users may list metadata for files in their own folder.
+-- Public object delivery uses the bucket's public URL and does not rely on this policy.
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'VYRA users read own media'
+  ) then
+    create policy "VYRA users read own media"
+    on storage.objects for select to authenticated
+    using (
+      bucket_id = 'post-media'
+      and (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'VYRA users update own media'
+  ) then
+    create policy "VYRA users update own media"
+    on storage.objects for update to authenticated
+    using (
+      bucket_id = 'post-media'
+      and (storage.foldername(name))[1] = (select auth.uid())::text
+    )
+    with check (
+      bucket_id = 'post-media'
+      and (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'VYRA users delete own media'
+  ) then
+    create policy "VYRA users delete own media"
+    on storage.objects for delete to authenticated
+    using (
+      bucket_id = 'post-media'
+      and (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+  end if;
+end
+$$;
