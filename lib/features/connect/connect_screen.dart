@@ -121,21 +121,36 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 final profile = comment['profiles'] as Map<String, dynamic>?;
                 return ListTile(dense: true, title: Text((profile?['display_name'] as String?)?.isNotEmpty == true ? profile!['display_name'] as String : 'VYRA member'), subtitle: Text(comment['body'] as String));
               }).toList())),
-              Row(children: [
-                Expanded(child: TextField(controller: input, maxLength: 3000, decoration: const InputDecoration(hintText: 'Write a comment', counterText: ''))),
-                IconButton.filled(onPressed: () async {
-                  final user = _client.auth.currentUser;
-                  final body = input.text.trim();
-                  if (user == null || body.isEmpty) return;
-                  try {
-                    await _client.from('post_comments').insert({'post_id': postId, 'author_id': user.id, 'body': body});
-                    input.clear();
-                    refresh(() {});
-                  } on PostgrestException catch (error) {
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-                  }
-                }, icon: const Icon(Icons.send_rounded)),
-              ]),
+              if (_client.auth.currentUser == null)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      showDragHandle: true,
+                      builder: (_) => const AuthScreen(),
+                    );
+                  },
+                  icon: const Icon(Icons.lock_open_rounded),
+                  label: const Text('Sign in to join the conversation'),
+                )
+              else
+                Row(children: [
+                  Expanded(child: TextField(controller: input, maxLength: 3000, decoration: const InputDecoration(hintText: 'Write a comment', counterText: ''))),
+                  IconButton.filled(onPressed: () async {
+                    final user = _client.auth.currentUser;
+                    final body = input.text.trim();
+                    if (user == null || body.isEmpty) return;
+                    try {
+                      await _client.from('post_comments').insert({'post_id': postId, 'author_id': user.id, 'body': body});
+                      input.clear();
+                      refresh(() {});
+                    } on PostgrestException catch (error) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+                    }
+                  }, icon: const Icon(Icons.send_rounded)),
+                ]),
             ]);
           },
         ),
