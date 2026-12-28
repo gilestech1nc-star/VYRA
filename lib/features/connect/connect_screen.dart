@@ -178,6 +178,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet), icon: const Icon(Icons.video_library_outlined), label: const Text('Video')),
                 const SizedBox(width: 10),
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet, source: ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Camera photo')),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet, source: ImageSource.camera), icon: const Icon(Icons.videocam_outlined), label: const Text('Record video')),
               ]),
               const SizedBox(height: 12),
               FilledButton(onPressed: _posting ? null : _createPost, child: _posting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Publish post')),
