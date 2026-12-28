@@ -3,60 +3,68 @@ import 'package:flutter/material.dart';
 class VyraTheme {
   VyraTheme._();
 
-  static const Color brand = Color(0xFF7825E8);
-  static const Color pink = Color(0xFFEE329B);
-  static const Color blue = Color(0xFF2169F5);
+  static const Color _brand = Color(0xFF6558E8);
+  static const Color _lightSurface = Color(0xFFF7F7FC);
+  static const Color _darkSurface = Color(0xFF11111A);
 
-  static ThemeData get light => _build(Brightness.light);
-  static ThemeData get dark => _build(Brightness.dark);
+  static ThemeData get light => _buildTheme(
+        brightness: Brightness.light,
+        scaffoldBackground: _lightSurface,
+        surface: Colors.white,
+      );
 
-  static ThemeData _build(Brightness brightness) {
-    final dark = brightness == Brightness.dark;
+  static ThemeData get dark => _buildTheme(
+        brightness: Brightness.dark,
+        scaffoldBackground: _darkSurface,
+        surface: const Color(0xFF1B1B27),
+      );
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required Color scaffoldBackground,
+    required Color surface,
+  }) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: brand,
+      seedColor: _brand,
       brightness: brightness,
-      surface: dark ? const Color(0xFF15151F) : const Color(0xFFF7F7FC),
+      surface: surface,
     );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: dark ? const Color(0xFF101018) : const Color(0xFFF7F7FC),
+      scaffoldBackgroundColor: scaffoldBackground,
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: scaffoldBackground,
         foregroundColor: scheme.onSurface,
         elevation: 0,
-        scrolledUnderElevation: 0,
+        centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: dark ? const Color(0xFF1D1D2A) : Colors.white.withValues(alpha: .82),
+        color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .35)),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.45),
+          ),
         ),
-      ),
-      textTheme: Typography.material2021().black.apply(
-        bodyColor: scheme.onSurface,
-        displayColor: scheme.onSurface,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surface.withValues(alpha: .78),
+        fillColor: surface,
         hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-        prefixIconColor: scheme.onSurfaceVariant,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .35)),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .35)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: brand, width: 1.4),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.45),
+          ),
         ),
       ),
     );
