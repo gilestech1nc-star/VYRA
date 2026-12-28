@@ -12,12 +12,14 @@ import '../profile/profile_screen.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
+  static final GlobalKey<ConnectScreenState> navigatorKey = GlobalKey<ConnectScreenState>();
 
   @override
-  State<ConnectScreen> createState() => _ConnectScreenState();
+  State<ConnectScreen> createState() => ConnectScreenState();
 }
 
-class _ConnectScreenState extends State<ConnectScreen> {
+class ConnectScreenState extends State<ConnectScreen> {
+  void openComposer() => _openComposer();
   final _client = Supabase.instance.client;
   final _composer = TextEditingController();
   final _picker = ImagePicker();
