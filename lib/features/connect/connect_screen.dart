@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_screen.dart';
+import '../communities/communities_screen.dart';
 import '../messaging/inbox_screen.dart';
 import '../profile/profile_screen.dart';
 
@@ -173,6 +174,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
             pinned: true,
             title: const Text('VYRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)),
             actions: [
+              IconButton(
+                tooltip: 'Communities',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CommunitiesScreen()),
+                ),
+                icon: const Icon(Icons.groups_outlined),
+              ),
               IconButton(
                 tooltip: 'Messages',
                 onPressed: () async {
