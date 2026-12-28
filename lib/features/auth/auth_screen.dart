@@ -85,7 +85,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) setState(() { _message = error.message; _isError = true; });
     } catch (_) {
       if (mounted) setState(() {
-        _message = '$label sign-in could not start. Please try again.;
+        _message = '$label sign-in could not start. Please try again.';
         _isError = true;
       });
     } finally {
