@@ -23,6 +23,8 @@ class LiveMediaSession {
   final RTCVideoRenderer localRenderer = RTCVideoRenderer();
   final Map<String, RTCPeerConnection> _peers = {};
   final Map<String, RTCVideoRenderer> remoteRenderers = {};
+  final Map<String, List<RTCIceCandidate>> _pendingCandidates = {};
+  final Set<String> _remoteReady = {};
   RealtimeChannel? _channel;
   MediaStream? _localStream;
   bool _micEnabled = true;
@@ -128,6 +130,8 @@ class LiveMediaSession {
         case 'offer':
           final pc = await _peer(from);
           await pc.setRemoteDescription(RTCSessionDescription(signal['sdp'] as String?, 'offer'));
+          _remoteReady.add(from);
+          await _flushCandidates(from, pc);
           final answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await _send({'type': 'answer', 'from': localUserId, 'to': from, 'sdp': answer.sdp});
@@ -136,17 +140,24 @@ class LiveMediaSession {
           final pc = _peers[from];
           if (pc != null) {
             await pc.setRemoteDescription(RTCSessionDescription(signal['sdp'] as String?, 'answer'));
+            _remoteReady.add(from);
+            await _flushCandidates(from, pc);
           }
           break;
         case 'candidate':
-          final pc = _peers[from];
           final raw = signal['candidate'];
-          if (pc != null && raw is Map) {
-            await pc.addCandidate(RTCIceCandidate(
+          if (raw is Map) {
+            final candidate = RTCIceCandidate(
               raw['candidate'] as String?,
               raw['sdpMid'] as String?,
               raw['sdpMLineIndex'] as int?,
-            ));
+            );
+            final pc = _peers[from];
+            if (pc == null || !_remoteReady.contains(from)) {
+              (_pendingCandidates[from] ??= []).add(candidate);
+            } else {
+              await pc.addCandidate(candidate);
+            }
           }
           break;
         case 'speaker_allowed':
@@ -185,6 +196,13 @@ class LiveMediaSession {
     }
   }
 
+  Future<void> _flushCandidates(String peerId, RTCPeerConnection pc) async {
+    final pending = _pendingCandidates.remove(peerId) ?? [];
+    for (final candidate in pending) {
+      await pc.addCandidate(candidate);
+    }
+  }
+
   Future<void> _send(Map<String, dynamic> signal) async {
     final channel = _channel;
     if (channel == null || _disposed) return;
@@ -220,6 +238,8 @@ class LiveMediaSession {
       await pc.close();
     }
     _peers.clear();
+    _pendingCandidates.clear();
+    _remoteReady.clear();
     for (final renderer in remoteRenderers.values) {
       renderer.srcObject = null;
       await renderer.dispose();
