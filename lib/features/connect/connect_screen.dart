@@ -230,7 +230,7 @@ class ConnectScreenState extends State<ConnectScreen> {
       builder: (sheetContext) => StatefulBuilder(builder: (context, refresh) => Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
         child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _client.from('post_comments').select('id, body, created_at, profiles!post_comments_author_id_fkey(display_name, username)').eq('post_id', postId).order('created_at').then((rows) => List<Map<String, dynamic>>.from(rows)),
+          future: _client.from('post_comments').select('id, body, created_at, profiles!post_comments_author_id_fkey(display_name, username, avatar_url)').eq('post_id', postId).order('created_at').then((rows) => List<Map<String, dynamic>>.from(rows)),
           builder: (context, snapshot) {
             final comments = snapshot.data ?? [];
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -240,7 +240,11 @@ class ConnectScreenState extends State<ConnectScreen> {
               else if (comments.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Be the first to comment.', textAlign: TextAlign.center))
               else SizedBox(height: 260, child: ListView(children: comments.map((comment) {
                 final profile = comment['profiles'] as Map<String, dynamic>?;
-                return ListTile(dense: true, title: Text((profile?['display_name'] as String?)?.isNotEmpty == true ? profile!['display_name'] as String : 'VYRA member'), subtitle: Text(comment['body'] as String));
+                return ListTile(dense: true,
+                  leading: CircleAvatar(backgroundImage: (profile?['avatar_url'] as String?)?.isNotEmpty == true ? NetworkImage(profile!['avatar_url'] as String) : null,
+                    child: (profile?['avatar_url'] as String?)?.isNotEmpty == true ? null : Text(((profile?['display_name'] as String?)?.trim().isNotEmpty == true ? (profile!['display_name'] as String).trim()[0] : 'V').toUpperCase())),
+                  title: Text((profile?['display_name'] as String?)?.isNotEmpty == true ? profile!['display_name'] as String : 'VYRA member'),
+                  subtitle: Text(comment['body'] as String));
               }).toList())),
               if (_client.auth.currentUser == null)
                 OutlinedButton.icon(
@@ -392,6 +396,7 @@ class ConnectScreenState extends State<ConnectScreen> {
                     post: post,
                     author: name?.isNotEmpty == true ? name! : 'VYRA member',
                     username: username,
+                    avatarUrl: profile?['avatar_url'] as String?,
                     onLike: _toggleLike,
                     onComment: _showComments,
                     onPostChanged: () => setState(() => _feedFuture = _loadFeed()),
@@ -407,10 +412,11 @@ class ConnectScreenState extends State<ConnectScreen> {
 }
 
 class _PostCard extends StatefulWidget {
-  const _PostCard({required this.post, required this.author, required this.username, required this.onLike, required this.onComment, required this.onPostChanged});
+  const _PostCard({required this.post, required this.author, required this.username, required this.avatarUrl, required this.onLike, required this.onComment, required this.onPostChanged});
   final Map<String, dynamic> post;
   final String author;
   final String? username;
+  final String? avatarUrl;
   final Future<bool> Function(String, bool) onLike;
   final Future<void> Function(String) onComment;
   final VoidCallback onPostChanged;
@@ -447,7 +453,9 @@ class _PostCardState extends State<_PostCard> {
       decoration: BoxDecoration(color: colors.surface.withValues(alpha: .88), borderRadius: BorderRadius.circular(22), border: Border.all(color: colors.outlineVariant.withValues(alpha: .42))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          CircleAvatar(backgroundColor: colors.secondaryContainer, foregroundColor: colors.onSecondaryContainer, child: Text(widget.author.isNotEmpty ? widget.author.characters.first.toUpperCase() : 'V')),
+          CircleAvatar(backgroundColor: colors.secondaryContainer, foregroundColor: colors.onSecondaryContainer,
+            backgroundImage: widget.avatarUrl == null || widget.avatarUrl!.isEmpty ? null : NetworkImage(widget.avatarUrl!),
+            child: widget.avatarUrl == null || widget.avatarUrl!.isEmpty ? Text(widget.author.isNotEmpty ? widget.author.characters.first.toUpperCase() : 'V') : null),
           const SizedBox(width: 11),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.author, style: const TextStyle(fontWeight: FontWeight.w800)),
