@@ -192,8 +192,6 @@ class _LearnScreenState extends State<LearnScreen> {
           const SizedBox(height: 28),
           const _MeetingsPanel(),
           const SizedBox(height: 28),
-          Text('Your classrooms', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
           Row(children: [
             Expanded(child: Text('Your classrooms',
               style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
