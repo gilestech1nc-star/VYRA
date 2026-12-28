@@ -31,13 +31,23 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   void initState() {
     super.initState();
     _userId = Supabase.instance.client.auth.currentUser!.id;
-    _initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
   Future<void> _initialize() async {
     try {
       if (widget.isHost) {
-        await _service.markLive(_roomId);
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Camera and microphone access'),
+            content: const Text('VYRA needs camera access to show your live video and microphone access so students can hear you. Your device will ask for permission next. You can turn either one off during the class.'),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Continue')),
+            ],
+          ),
+        );
         await _service.join(_roomId, role: 'host');
       } else {
         await _service.join(_roomId, role: 'student');
@@ -49,6 +59,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
       );
       _media = media;
       await media.start();
+      if (widget.isHost) await _service.markLive(_roomId);
       if (mounted) setState(() => _loading = false);
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'We could not connect to this room. Check your connection and camera permissions, then retry.'; });
@@ -187,7 +198,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
             mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.wifi_off_rounded, color: Colors.white70, size: 42),
               const SizedBox(height: 12), Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
-              const SizedBox(height: 14), FilledButton.icon(onPressed: _retry, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed: _retry, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+              TextButton(onPressed: _endOrLeave, child: const Text('Leave room', style: TextStyle(color: Colors.white70))),
             ])))
         : StreamBuilder<List<Map<String, dynamic>>>(stream: _service.watchParticipants(_roomId),
             builder: (context, peopleSnap) {
@@ -205,8 +218,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                     const Spacer(),
                     Text(code, style: const TextStyle(color: Colors.white70, letterSpacing: 2, fontWeight: FontWeight.w800)),
                   ])),
-                  if (media != null && widget.isHost && media.hasLocalMedia)
+                  if (media != null && widget.isHost && media.hasLocalMedia && media.cameraEnabled)
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _videoTile(media.localRenderer, large: true))
+                  else if (media != null && widget.isHost && media.hasLocalMedia && !media.cameraEnabled)
+                    Container(height: MediaQuery.sizeOf(context).height * .36, margin: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: const Color(0xFF242432), borderRadius: BorderRadius.circular(22)), child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 34, child: Icon(Icons.person_rounded, size: 38)), SizedBox(height: 10), Text('Camera is off', style: TextStyle(color: Colors.white70))])))
                   else if (media != null && media.remoteVideos.isNotEmpty)
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _videoTile(media.remoteVideos.first, large: true))
                   else
