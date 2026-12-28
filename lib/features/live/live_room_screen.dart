@@ -22,6 +22,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   LiveMediaSession? _media;
   bool _loading = true, _raised = false, _allowedToSpeak = false, _busy = false;
   String? _error;
+  late final DateTime _joinedAt = DateTime.now();
   late final String _userId;
   String get _roomId => widget.liveClass['id'] as String;
   String get _hostId => widget.liveClass['host_id'] as String;
@@ -98,25 +99,46 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   }
 
   Future<void> _endOrLeave() async {
-    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: Text(widget.isHost ? 'End this live class?' : 'Leave this live class?'),
-      content: Text(widget.isHost ? 'Everyone will be disconnected from this room.' : 'You will leave the room.'),
+    if (_busy || !mounted) return;
+    final confirmed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+      title: Text(widget.isHost ? 'End live for everyone?' : 'Leave this live class?'),
+      content: Text(widget.isHost
+        ? 'You are the host. Ending the live will close the class for every student.'
+        : 'You will leave the room. The host and other students can continue.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Stay')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(widget.isHost ? 'End live' : 'Leave')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+        FilledButton(
+          style: widget.isHost ? FilledButton.styleFrom(backgroundColor: Colors.red) : null,
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(widget.isHost ? 'End Live' : 'Leave'),
+        ),
       ],
     ));
-    if (confirmed != true || _busy) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      if (widget.isHost) { await _service.endClass(_roomId); }
-      else { await _service.leave(_roomId); }
+      if (widget.isHost) {
+        await _service.endClass(_roomId);
+      } else {
+        await _service.leave(_roomId);
+      }
       await _media?.dispose();
       _media = null;
+      if (!mounted) return;
+      if (widget.isHost) {
+        final duration = DateTime.now().difference(_joinedAt);
+        await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+          title: const Text('Live ended'),
+          content: Text('Your class has ended successfully.\\nDuration: ${duration.inMinutes} min ${duration.inSeconds % 60} sec\\nRecording is not available in this version.'),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Go Home')),
+          ],
+        ));
+      }
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
-      _notice('We could not close the room. Please try again.');
+      _notice('We could not close the room. Your live is still open. Please try again.');
     }
   }
 
@@ -130,7 +152,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     _chatScroll.dispose();
     final media = _media;
     if (media != null) unawaited(media.dispose());
-    if (widget.isHost) { unawaited(_service.endClass(_roomId)); } else { unawaited(_service.leave(_roomId)); }
     super.dispose();
   }
 
@@ -275,8 +296,20 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                     ] else
                       IconButton(onPressed: _raiseHand, color: _raised ? Colors.amber : Colors.white,
                         icon: Icon(_raised ? Icons.back_hand_rounded : Icons.front_hand_rounded)),
-                    IconButton(onPressed: _endOrLeave, color: Colors.redAccent, icon: Icon(widget.isHost ? Icons.call_end_rounded : Icons.exit_to_app_rounded)),
                   ]),
+                  const SizedBox(height: 8),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: widget.isHost ? const Color(0xFFE53945) : const Color(0xFF3A3A4B),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _busy ? null : _endOrLeave,
+                    icon: Icon(widget.isHost ? Icons.stop_circle_outlined : Icons.logout_rounded),
+                    label: Text(_busy ? 'Please wait…' : (widget.isHost ? 'END LIVE' : 'LEAVE LIVE'),
+                      style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                  )),
                 ])),
               ]);
             }),
