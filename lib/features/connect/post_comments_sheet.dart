@@ -51,7 +51,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     if(choice=='delete')await delete(row);
   }
   Future<void> edit(Map<String,dynamic> row) async {
-    final ctl=TextEditingController(text:row['body'] as String???'');
+    final ctl=TextEditingController(text:row['body'] as String? ?? '');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Edit comment'),
       content:TextField(controller:ctl,autofocus:true,minLines:2,maxLines:5,maxLength:3000,
@@ -115,7 +115,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                         Row(children:[Expanded(child:Text(name?.isNotEmpty==true?name!:'VYRA member',
                           style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13))),
                           if(mine)Icon(Icons.more_horiz_rounded,size:18,color:c.onSurfaceVariant)]),
-                        const SizedBox(height:4),Text(row['body'] as String???'',style:const TextStyle(height:1.4)),
+                        const SizedBox(height:4),Text(row['body'] as String? ?? '',style:const TextStyle(height:1.4)),
                         if(row['edited_at']!=null)Text('Edited',style:TextStyle(fontSize:10,color:c.onSurfaceVariant)),
                       ]))),
                   ]));
