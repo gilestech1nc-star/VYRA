@@ -111,6 +111,7 @@ class ConnectScreenState extends State<ConnectScreen> {
         'body': body,
         'media_url': mediaUrl,
       });
+      PostEvents.notifyChanged();
       _composer.clear();
       _pickedMedia = null;
       _feedFuture = _loadFeed();
