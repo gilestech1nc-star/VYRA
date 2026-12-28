@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../app/theme/vyra_theme_controller.dart';
 import '../settings/settings_screen.dart';
 import 'post_media.dart';
 
@@ -177,7 +176,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 
-  Future<void> _toggleLike(String postId, bool liked) async {
+  Future<bool> _toggleLike(String postId, bool liked) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       await showModalBottomSheet<void>(
@@ -187,7 +186,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         showDragHandle: true,
         builder: (_) => const AuthScreen(),
       );
-      return;
+      return false;
     }
     try {
       if (liked) {
@@ -196,8 +195,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
         await _client.from('post_likes').insert({'post_id': postId, 'user_id': user.id});
       }
       if (mounted) setState(() {});
+      return true;
     } on PostgrestException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      return false;
     }
   }
 
@@ -386,7 +387,7 @@ class _PostCard extends StatefulWidget {
   final Map<String, dynamic> post;
   final String author;
   final String? username;
-  final Future<void> Function(String, bool) onLike;
+  final Future<bool> Function(String, bool) onLike;
   final Future<void> Function(String) onComment;
 
   @override
@@ -438,7 +439,7 @@ class _PostCardState extends State<_PostCard> {
         ],
         const SizedBox(height: 12),
         Row(children: [
-          _Action(icon: _liked == true ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked == true ? colors.error : colors.onSurfaceVariant, label: _likes?.toString() ?? 'Like', onTap: () async { await widget.onLike(postId, _liked == true); if (mounted) { setState(() { _liked = !(_liked ?? false); _likes = (_likes ?? 0) + (_liked == true ? 1 : -1); }); } }),
+          _Action(icon: _liked == true ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked == true ? colors.error : colors.onSurfaceVariant, label: _likes?.toString() ?? 'Like', onTap: () async { final changed = await widget.onLike(postId, _liked == true); if (changed && mounted) { setState(() { _liked = !(_liked ?? false); _likes = (_likes ?? 0) + (_liked == true ? 1 : -1); }); } }),
           const SizedBox(width: 20),
           _Action(icon: Icons.chat_bubble_outline_rounded, label: 'Comment', onTap: () => widget.onComment(postId)),
           const Spacer(),
