@@ -25,7 +25,7 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex.clamp(0, widget.posts.length - 1);
+    _index = widget.initialIndex.clamp(0, widget.posts.length - 1).toInt();
     _pages = PageController(initialPage: _index);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _loadCurrent();
