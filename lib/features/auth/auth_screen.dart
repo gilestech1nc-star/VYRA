@@ -168,6 +168,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: _busy ? null : () => setState(() { _creatingAccount = !_creatingAccount; _message = null; }),
                         child: Text(_creatingAccount ? 'Already have an account? Sign in' : 'New to VYRA? Create an account'),
                       ),
+                      TextButton(onPressed: _busy ? null : () => Navigator.of(context).maybePop(), child: const Text('Continue exploring as a guest')),
                     ],
                   ),
                 ),
