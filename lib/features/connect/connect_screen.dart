@@ -43,8 +43,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
         .select('id, body, media_url, created_at, author_id, profiles!posts_author_id_fkey(display_name, username, avatar_url)')
         .eq('visibility', 'public')
         .order('created_at', ascending: false)
-        .limit(40);
+        .limit(40)
+        .timeout(const Duration(seconds: 20));
     return List<Map<String, dynamic>>.from(rows);
+  }
+
+  String _friendlyError(Object error) {
+    final value = error.toString().toLowerCase();
+    if (value.contains('socket') || value.contains('host lookup') || value.contains('network') || value.contains('timeout')) {
+      return 'No internet connection. Check your connection and try again.';
+    }
+    if (error is PostgrestException) return error.message;
+    return 'We could not complete that action. Please try again.';
   }
 
   Future<void> _createPost() async {
@@ -98,17 +108,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
     } on PostgrestException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
     } finally {
       if (mounted) setState(() => _posting = false);
     }
   }
 
-  Future<void> _chooseMedia(bool video, void Function(void Function()) refreshSheet) async {
+  Future<void> _chooseMedia(bool video, void Function(void Function()) refreshSheet, {ImageSource source = ImageSource.gallery}) async {
     try {
       final picked = video
-          ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3))
-          : await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2200);
+          ? await _picker.pickVideo(source: source, maxDuration: const Duration(minutes: 3))
+          : await _picker.pickImage(source: source, imageQuality: 88, maxWidth: 2200);
       if (picked == null || !mounted) return;
       final size = await picked.length();
       final limit = video ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
@@ -166,6 +176,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet), icon: const Icon(Icons.photo_outlined), label: const Text('Photo')),
                 const SizedBox(width: 10),
                 OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet), icon: const Icon(Icons.video_library_outlined), label: const Text('Video')),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet, source: ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Camera photo')),
               ]),
               const SizedBox(height: 12),
               FilledButton(onPressed: _posting ? null : _createPost, child: _posting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Publish post')),
@@ -354,8 +366,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _feedFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) return const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()));
-              if (snapshot.hasError) return SliverToBoxAdapter(child: _FeedMessage(icon: Icons.cloud_off_rounded, title: 'Could not load the feed', detail: 'Check your connection and try again.'));
+              if (snapshot.connectionState == ConnectionState.waiting) return const SliverToBoxAdapter(child: _FeedSkeleton());
+              if (snapshot.hasError) return SliverToBoxAdapter(child: _FeedRetry(onRetry: () { setState(() => _feedFuture = _loadFeed()); }));
               final posts = snapshot.data ?? [];
               if (posts.isEmpty) return const SliverToBoxAdapter(child: _FeedMessage(icon: Icons.forum_outlined, title: 'Your feed starts here', detail: 'Share the first idea and give your community something to talk about.'));
               return SliverList(delegate: SliverChildBuilderDelegate((context, index) {
@@ -467,4 +479,39 @@ class _FeedMessage extends StatelessWidget {
   final String detail;
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(28, 45, 28, 50), child: Column(children: [Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 12), Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text(detail, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]));
+}
+
+
+class _FeedSkeleton extends StatelessWidget {
+  const _FeedSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    final shade = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+      child: Column(children: List.generate(3, (index) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Container(
+          height: 260,
+          decoration: BoxDecoration(color: shade, borderRadius: BorderRadius.circular(22)),
+        ),
+      ))),
+    );
+  }
+}
+
+class _FeedRetry extends StatelessWidget {
+  const _FeedRetry({required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(28, 42, 28, 48),
+    child: Column(children: [
+      Icon(Icons.cloud_off_rounded, size: 38, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(height: 12),
+      const Text('No internet connection. Check your connection and try again', textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry')),
+    ]),
+  );
 }
