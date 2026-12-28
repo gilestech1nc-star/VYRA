@@ -5,7 +5,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../features/connect/connect_screen.dart';
 import '../features/discover/discover_screen.dart';
-import '../features/learn/learn_screen.dart';
+import '../features/messaging/inbox_screen.dart';
+import '../features/profile/profile_screen.dart';
+import '../features/auth/auth_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'theme/vyra_theme.dart';
 import 'theme/vyra_theme_controller.dart';
 
@@ -202,52 +205,83 @@ class VyraHome extends StatefulWidget {
 class _VyraHomeState extends State<VyraHome> {
   int _selectedIndex = 0;
 
-  static const _screens = <Widget>[
-    ConnectScreen(),
-    LearnScreen(),
-    DiscoverScreen(),
+  List<Widget> get _screens => [
+    ConnectScreen(key: ConnectScreen.navigatorKey),
+    const DiscoverScreen(),
+    const InboxScreen(),
+    const ProfileScreen(),
   ];
+
+  int get _screenIndex => switch (_selectedIndex) {
+    0 => 0,
+    1 => 1,
+    3 => 2,
+    4 => 3,
+    _ => 0,
+  };
+
+  Future<bool> _requireAccount() async {
+    if (Supabase.instance.client.auth.currentUser != null) return true;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const AuthScreen(),
+    );
+    return Supabase.instance.client.auth.currentUser != null;
+  }
+
+  Future<void> _selectDestination(int index) async {
+    if (index == 2) {
+      if (!await _requireAccount() || !mounted) return;
+      setState(() => _selectedIndex = 0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ConnectScreen.navigatorKey.currentState?.openComposer();
+      });
+      return;
+    }
+    if ((index == 3 || index == 4) && !await _requireAccount()) return;
+    if (mounted) setState(() => _selectedIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       extendBody: true,
-      body: Stack(
-        children: [
-          Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
-          Positioned(top: -100, right: -90, child: _GlowOrb(color: colors.primary.withValues(alpha: .13))),
-          Positioned(bottom: 100, left: -130, child: _GlowOrb(color: colors.tertiary.withValues(alpha: .10))),
-          SafeArea(
-            bottom: false,
-            child: IndexedStack(index: _selectedIndex, children: _screens),
-          ),
-        ],
-      ),
+      body: Stack(children: [
+        Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
+        Positioned(top: -100, right: -90, child: _GlowOrb(color: colors.primary.withValues(alpha: .13))),
+        Positioned(bottom: 100, left: -130, child: _GlowOrb(color: colors.tertiary.withValues(alpha: .10))),
+        SafeArea(bottom: false, child: IndexedStack(index: _screenIndex, children: _screens)),
+      ]),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        minimum: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(26),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
             child: Container(
               decoration: BoxDecoration(
-                color: colors.surface.withValues(alpha: .78),
-                borderRadius: BorderRadius.circular(28),
+                color: colors.surface.withValues(alpha: .82),
+                borderRadius: BorderRadius.circular(26),
                 border: Border.all(color: colors.outlineVariant.withValues(alpha: .35)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 28, offset: const Offset(0, 10))],
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 24, offset: const Offset(0, 8))],
               ),
               child: NavigationBar(
-                height: 72,
+                height: 70,
                 backgroundColor: Colors.transparent,
                 elevation: 0,
                 indicatorColor: colors.primary.withValues(alpha: .13),
                 selectedIndex: _selectedIndex,
-                onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+                onDestinationSelected: _selectDestination,
                 destinations: const [
-                  NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum_rounded), label: 'Connect'),
-                  NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school_rounded), label: 'Learn'),
-                  NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Discover'),
+                  NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+                  NavigationDestination(icon: Icon(Icons.play_circle_outline_rounded), selectedIcon: Icon(Icons.play_circle_fill_rounded), label: 'Videos'),
+                  NavigationDestination(icon: Icon(Icons.add_circle_outline_rounded, size: 30), selectedIcon: Icon(Icons.add_circle_rounded, size: 30), label: 'Create'),
+                  NavigationDestination(icon: Icon(Icons.chat_bubble_outline_rounded), selectedIcon: Icon(Icons.chat_bubble_rounded), label: 'Chats'),
+                  NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profile'),
                 ],
               ),
             ),
