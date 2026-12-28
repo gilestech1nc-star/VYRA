@@ -11,6 +11,7 @@ import 'post_comments_sheet.dart';
 
 import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
+import '../live/live_lobby_widget.dart';
 import '../messaging/inbox_screen.dart';
 import '../profile/profile_screen.dart';
 import '../learn/learn_screen.dart';
@@ -331,6 +332,8 @@ class ConnectScreenState extends State<ConnectScreen> {
                 child: Row(children: [CircleAvatar(backgroundColor: colors.primaryContainer, child: Icon(Icons.person_rounded, color: colors.onPrimaryContainer)), const SizedBox(width: 12), Expanded(child: Text('Share something with your community…', style: TextStyle(color: colors.onSurfaceVariant))), Icon(Icons.edit_rounded, color: colors.primary)]),
               ),
             ),
+            const SizedBox(height: 16),
+            const LiveLobbyWidget(compact: true),
             const SizedBox(height: 24),
             Row(children: [Text('Community feed', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)), const Spacer(), Icon(Icons.public_rounded, color: colors.primary, size: 19)]),
             const SizedBox(height: 12),
