@@ -7,19 +7,23 @@ import '../features/connect/connect_screen.dart';
 import '../features/discover/discover_screen.dart';
 import '../features/learn/learn_screen.dart';
 import 'theme/vyra_theme.dart';
+import 'theme/vyra_theme_controller.dart';
 
 class VyraApp extends StatelessWidget {
   const VyraApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'VYRA',
-      debugShowCheckedModeBanner: false,
-      theme: VyraTheme.light,
-      darkTheme: VyraTheme.dark,
-      themeMode: ThemeMode.system,
-      home: const AuthGate(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: VyraThemeController.mode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'VYRA',
+        debugShowCheckedModeBanner: false,
+        theme: VyraTheme.light,
+        darkTheme: VyraTheme.dark,
+        themeMode: mode,
+        home: const AuthGate(),
+      ),
     );
   }
 }
