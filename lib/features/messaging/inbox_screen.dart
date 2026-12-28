@@ -5,12 +5,13 @@ import '../auth/auth_screen.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
+  static final GlobalKey<InboxScreenState> navigatorKey = GlobalKey<InboxScreenState>();
 
   @override
-  State<InboxScreen> createState() => _InboxScreenState();
+  State<InboxScreen> createState() => InboxScreenState();
 }
 
-class _InboxScreenState extends State<InboxScreen> {
+class InboxScreenState extends State<InboxScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _inbox;
 
@@ -30,6 +31,8 @@ class _InboxScreenState extends State<InboxScreen> {
         .order('joined_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
+
+  Future<void> refreshInbox() => _refresh();
 
   Future<void> _refresh() async {
     final next = _loadInbox();
