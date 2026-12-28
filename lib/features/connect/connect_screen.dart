@@ -9,6 +9,7 @@ import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
 import '../messaging/inbox_screen.dart';
 import '../profile/profile_screen.dart';
+import '../learn/learn_screen.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -290,6 +291,11 @@ class ConnectScreenState extends State<ConnectScreen> {
             pinned: true,
             title: const Text('VYRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)),
             actions: [
+            IconButton(
+              tooltip: 'Learning hub',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LearnScreen())),
+              icon: const Icon(Icons.school_outlined),
+            ),
               IconButton(
                 tooltip: 'Communities',
                 onPressed: () => Navigator.push(
