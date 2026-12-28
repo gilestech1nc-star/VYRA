@@ -39,7 +39,7 @@ class ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderS
     if (user == null) throw StateError('Sign in to view your profile.');
     final data = await Future.wait<dynamic>([
       _db.from('profiles').select('id, username, display_name, avatar_url, cover_url, bio, website, location').eq('id', user.id).single(),
-      _db.from('posts').select('id, media_url, body, created_at').eq('author_id', user.id).order('created_at', ascending: false).limit(100),
+      _db.from('posts').select('id, author_id, media_url, body, created_at').eq('author_id', user.id).order('created_at', ascending: false).limit(100),
       _db.from('follows').select('follower_id').eq('following_id', user.id),
       _db.from('follows').select('following_id').eq('follower_id', user.id),
     ]).timeout(const Duration(seconds: 20));
