@@ -63,6 +63,25 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _socialSignIn(OAuthProvider provider, String label) async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      await Supabase.instance.client.auth.signInWithOAuth(
+        provider,
+        redirectTo: 'com.gilestech.vyra://login-callback/',
+      );
+    } on AuthException catch (error) {
+      if (mounted) setState(() { _message = error.message; _isError = true; });
+    } catch (_) {
+      if (mounted) setState(() {
+        _message = '$label sign-in could not start. Please try again.';
+        _isError = true;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -163,6 +182,30 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                       ),
+                      if (!_creatingAccount) ...[
+                        Row(children: [
+                          Expanded(child: Divider(color: colors.outlineVariant)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text('OR CONTINUE WITH', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+                          ),
+                          Expanded(child: Divider(color: colors.outlineVariant)),
+                        ]),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.google, 'Google'),
+                          icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                          label: const Text('Continue with Google'),
+                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.github, 'GitHub'),
+                          icon: const Icon(Icons.code_rounded),
+                          label: const Text('Continue with GitHub'),
+                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                        ),
+                      ],
                       const SizedBox(height: 18),
                       TextButton(
                         onPressed: _busy ? null : () => setState(() { _creatingAccount = !_creatingAccount; _message = null; }),
