@@ -54,9 +54,8 @@ class LiveService {
 
   Future<Map<String, dynamic>?> findByCode(String code) async {
     try {
-      final row = await _db.from('live_classes').select()
-        .eq('join_code', code.trim().toUpperCase())
-        .eq('status', 'live').maybeSingle();
+      final rows = await _db.rpc('find_live_room_by_code', params: {'p_join_code': code.trim().toUpperCase()});
+      final row = (rows as List).isEmpty ? null : rows.first;
       return row == null ? null : Map<String, dynamic>.from(row);
     } catch (_) {
       throw const LiveServiceException('We could not find that room. Check the code and try again.');
@@ -84,7 +83,7 @@ class LiveService {
   Future<List<Map<String, dynamic>>> listLiveClasses({int limit = 30}) async {
     try {
       final rows = await _db.from('live_classes')
-        .select('id,host_id,title,category,description,room_type,status,join_code,thumbnail_url,starts_at,allow_recording')
+        .select('id,host_id,title,category,description,room_type,status,thumbnail_url,starts_at,allow_recording')
         .inFilter('status', ['live', 'scheduled'])
         .order('starts_at', ascending: true).limit(limit);
       return List<Map<String, dynamic>>.from(rows);
@@ -108,6 +107,7 @@ class LiveService {
         'user_id': _userId,
         'role': role,
         'status': 'joined',
+        'hand_raised': false,
         'joined_at': DateTime.now().toUtc().toIso8601String(),
         'left_at': null,
       }, onConflict: 'live_class_id,user_id');
