@@ -13,6 +13,9 @@ if mode == "android":
     tree = ET.parse(path)
     root = tree.getroot()
     android = "{http://schemas.android.com/apk/res/android}"
+    app = root.find("application")
+    if app is not None:
+        app.set(android + "label", "VYRA")
     activity = next(
         (node for node in root.findall(".//activity")
          if node.get(android + "name", "").endswith("MainActivity")),
@@ -44,6 +47,7 @@ elif mode == "ios":
             "CFBundleTypeRole": "Editor",
             "CFBundleURLSchemes": [scheme],
         })
+    data["CFBundleDisplayName"] = "VYRA"
     data["NSPhotoLibraryUsageDescription"] = "VYRA lets you choose photos and videos to share in your posts."
     data["NSCameraUsageDescription"] = "VYRA uses the camera when you choose to capture content for a post."
     data["NSMicrophoneUsageDescription"] = "VYRA uses the microphone when you record a video for a post."
