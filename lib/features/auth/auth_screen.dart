@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/vyra_app.dart';
@@ -61,11 +60,6 @@ class _AuthScreenState extends State<AuthScreen> {
         _message = 'VYRA cannot reach the sign-in server. Check your internet connection or try another network.';
         _isError = true;
       });
-    } on SocketException {
-      if (mounted) setState(() {
-        _message = 'VYRA cannot reach the sign-in provider. Check your connection and try again.';
-        _isError = true;
-      });
     } on AuthException catch (error) {
       if (mounted) setState(() { _message = error.message; _isError = true; });
     } catch (_) {
@@ -82,11 +76,16 @@ class _AuthScreenState extends State<AuthScreen> {
         provider,
         redirectTo: 'com.gilestech.vyra://login-callback/',
       );
+    } on SocketException {
+      if (mounted) setState(() {
+        _message = 'VYRA cannot reach the sign-in provider. Check your connection and try again.';
+        _isError = true;
+      });
     } on AuthException catch (error) {
       if (mounted) setState(() { _message = error.message; _isError = true; });
     } catch (_) {
       if (mounted) setState(() {
-        _message = '$label sign-in could not start. Please try again.';
+        _message = '$label sign-in could not start. Please try again.;
         _isError = true;
       });
     } finally {
@@ -206,14 +205,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         const SizedBox(height: 14),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.google, 'Google'),
-                          icon: const FaIcon(FontAwesomeIcons.google, size: 19),
+                          icon: SvgPicture.asset('assets/brand/google_g.svg', width: 19, height: 19),
                           label: const Text('Continue with Google'),
                           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.github, 'GitHub'),
-                          icon: const FaIcon(FontAwesomeIcons.github, size: 19),
+                          icon: SvgPicture.asset('assets/brand/github_mark.svg', width: 19, height: 19, colorFilter: ColorFilter.mode(colors.onSurface, BlendMode.srcIn)),
                           label: const Text('Continue with GitHub'),
                           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                         ),
