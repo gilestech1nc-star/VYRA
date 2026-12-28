@@ -1,4 +1,5 @@
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'live_service.dart';
 
 /// Free peer-to-peer media transport for small VYRA rooms.
