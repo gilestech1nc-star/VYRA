@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../learn/learn_screen.dart';
+import '../live/live_lobby_widget.dart';
 
 class ScholarScreen extends StatefulWidget {
   const ScholarScreen({super.key});
@@ -266,7 +267,7 @@ class _ScholarScreenState extends State<ScholarScreen> {
             Expanded(child: Text('Live classrooms', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
             TextButton.icon(onPressed: _uploadLesson, icon: const Icon(Icons.add_rounded), label: const Text('Upload lesson')),
           ]),
-          const _LiveClassPreview(),
+          const LiveLobbyWidget(compact: true),
           if (continuing.isNotEmpty) ...[
             const SizedBox(height: 22), _sectionTitle(context, 'Continue learning', Icons.play_circle_outline_rounded),
             ...continuing.take(3).map((l) => _ContinueCard(lesson: l, watched: data.progress[l['id']] ?? 0,
