@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Apply VYRA deep-link and media permission settings to generated native projects."""
+from pathlib import Path
+import plistlib
+import sys
+import xml.etree.ElementTree as ET
+
+mode = sys.argv[1] if len(sys.argv) > 1 else ""
+scheme = "com.gilestech.vyra"
+
+if mode == "android":
+    path = Path("android/app/src/main/AndroidManifest.xml")
+    tree = ET.parse(path)
+    root = tree.getroot()
+    android = "{http://schemas.android.com/apk/res/android}"
+    activity = next(
+        (node for node in root.findall(".//activity")
+         if node.get(android + "name", "").endswith("MainActivity")),
+        None,
+    )
+    if activity is None:
+        raise SystemExit("Could not find the Android MainActivity.")
+    exists = any(
+        data.get(android + "scheme") == scheme
+        and data.get(android + "host") == "login-callback"
+        for intent in activity.findall("intent-filter")
+        for data in intent.findall("data")
+    )
+    if not exists:
+        intent = ET.SubElement(activity, "intent-filter")
+        ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+        ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+        ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+        ET.SubElement(intent, "data", {android + "scheme": scheme, android + "host": "login-callback"})
+    tree.write(path, encoding="utf-8", xml_declaration=True)
+
+elif mode == "ios":
+    path = Path("ios/Runner/Info.plist")
+    with path.open("rb") as file:
+        data = plistlib.load(file)
+    url_types = data.setdefault("CFBundleURLTypes", [])
+    if not any(scheme in item.get("CFBundleURLSchemes", []) for item in url_types):
+        url_types.append({
+            "CFBundleTypeRole": "Editor",
+            "CFBundleURLSchemes": [scheme],
+        })
+    data["NSPhotoLibraryUsageDescription"] = "VYRA lets you choose photos and videos to share in your posts."
+    data["NSCameraUsageDescription"] = "VYRA uses the camera when you choose to capture content for a post."
+    data["NSMicrophoneUsageDescription"] = "VYRA uses the microphone when you record a video for a post."
+    with path.open("wb") as file:
+        plistlib.dump(data, file)
+else:
+    raise SystemExit("Usage: configure_native_platforms.py android|ios")
