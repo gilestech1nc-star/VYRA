@@ -489,7 +489,7 @@ class _ScholarLessonScreenState extends State<_ScholarLessonScreen> {
         ]);
         _liked=values[0]!=null; _saved=values[1]!=null; _notes.text=values[2]?['body'] as String? ?? '';
       }
-      await _db.from('scholar_lessons').update({'views_count':(lesson['views_count'] as int? ?? 0)+1}).eq('id',lesson['id']);
+      if(user!=null){await _db.rpc('increment_scholar_lesson_view',params:{'p_lesson_id':lesson['id']});}
       if(url!=null && url.isNotEmpty){
         final controller=VideoPlayerController.networkUrl(Uri.parse(url)); _video=controller;
         await controller.initialize().timeout(const Duration(seconds:25));
