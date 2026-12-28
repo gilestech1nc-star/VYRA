@@ -41,6 +41,8 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
     String category = 'School';
     String type = 'class';
     bool busy = false;
+    bool scheduleLater = false;
+    DateTime startsAt = DateTime.now();
     final created = await showDialog<Map<String, dynamic>>(
       context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
         title: const Text('Start a live room'),
@@ -60,7 +62,30 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
               DropdownMenuItem(value: 'private', child: Text('Private meeting')),
             ], onChanged: busy ? null : (v) => setDialog(() => type = v ?? type)),
           const SizedBox(height: 8),
-          const Text('This starts immediately. Scheduling will be added after the live room has passed device testing.', style: TextStyle(fontSize: 12)),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Schedule for later'),
+            value: scheduleLater,
+            onChanged: busy ? null : (value) => setDialog(() => scheduleLater = value),
+          ),
+          if (scheduleLater) ...[
+            OutlinedButton.icon(
+              onPressed: busy ? null : () async {
+                final day = await showDatePicker(
+                  context: context, initialDate: startsAt.isBefore(DateTime.now()) ? DateTime.now() : startsAt,
+                  firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)),
+                );
+                if (day == null || !context.mounted) return;
+                final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(startsAt));
+                if (time == null) return;
+                setDialog(() => startsAt = DateTime(day.year, day.month, day.day, time.hour, time.minute));
+              },
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: Text('Starts: ${startsAt.toLocal()}'),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Text('Live video uses a free peer-to-peer connection. Recording is not available in this first version.', style: TextStyle(fontSize: 12)),
         ])),
         actions: [
           TextButton(onPressed: busy ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -68,7 +93,7 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
             if (title.text.trim().length < 3) { _notice('Enter a title with at least 3 characters.'); return; }
             setDialog(() => busy = true);
             try {
-              final row = await _service.createClass(title: title.text, category: category, description: description.text, roomType: type);
+              final row = await _service.createClass(title: title.text, category: category, description: description.text, roomType: type, startsAt: scheduleLater ? startsAt : DateTime.now());
               if (dialogContext.mounted) Navigator.pop(dialogContext, row);
             } catch (e) {
               setDialog(() => busy = false);
@@ -110,11 +135,12 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
   }
 
   Future<void> _join(Map<String, dynamic> room) async {
-    if (room['status'] != 'live') {
+    final isHost = room['host_id'] == Supabase.instance.client.auth.currentUser?.id;
+    if (room['status'] != 'live' && !isHost) {
       _notice('This room has not started yet.');
       return;
     }
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomScreen(liveClass: room, isHost: false)));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomScreen(liveClass: room, isHost: isHost)));
     await _refresh();
   }
 
@@ -178,6 +204,8 @@ class _LiveLobbyWidgetState extends State<LiveLobbyWidget> {
                 if (code.isNotEmpty) Text('Code: $code', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11)),
               ])),
               if (live) FilledButton(onPressed: () => _join(room), child: const Text('Join'))
+              else if (room['host_id'] == Supabase.instance.client.auth.currentUser?.id)
+                FilledButton(onPressed: () => _join(room), child: const Text('Start'))
               else const Text('Scheduled', style: TextStyle(fontSize: 11)),
             ]));
         }).toList());
