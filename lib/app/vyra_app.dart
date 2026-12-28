@@ -227,7 +227,7 @@ class _VyraHomeState extends State<VyraHome> {
     ConnectScreen(key: ConnectScreen.navigatorKey),
     const DiscoverScreen(),
     const InboxScreen(),
-    const ProfileScreen(),
+    ProfileScreen(key: ProfileScreen.navigatorKey),
   ];
 
   int get _screenIndex => switch (_selectedIndex) {
@@ -260,19 +260,25 @@ class _VyraHomeState extends State<VyraHome> {
       return;
     }
     if ((index == 3 || index == 4) && !await _requireAccount()) return;
-    if (mounted) setState(() => _selectedIndex = index);
+    if (mounted) {
+      setState(() => _selectedIndex = index);
+      if (index == 4) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ProfileScreen.navigatorKey.currentState?.refresh();
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      extendBody: true,
       body: Stack(children: [
         Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
         Positioned(top: -100, right: -90, child: _GlowOrb(color: colors.primary.withValues(alpha: .13))),
         Positioned(bottom: 100, left: -130, child: _GlowOrb(color: colors.tertiary.withValues(alpha: .10))),
-        SafeArea(bottom: false, child: IndexedStack(index: _screenIndex, children: _screens)),
+        SafeArea(child: IndexedStack(index: _screenIndex, children: _screens)),
       ]),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(10, 0, 10, 10),
