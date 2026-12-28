@@ -2,9 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../features/auth/auth_screen.dart';
 import '../features/connect/connect_screen.dart';
 import '../features/discover/discover_screen.dart';
 import '../features/learn/learn_screen.dart';
@@ -32,14 +30,7 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = Supabase.instance.client.auth;
-    return StreamBuilder<AuthState>(
-      stream: auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final session = snapshot.data?.session ?? auth.currentSession;
-        if (session == null) return const AuthScreen();
-        return const VyraHome();
-      },
-    );
+    return const VyraHome();
   }
 }
 
