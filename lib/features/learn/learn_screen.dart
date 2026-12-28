@@ -221,7 +221,7 @@ class _LearnScreenState extends State<LearnScreen> {
                   copy:() async {
                     await Clipboard.setData(ClipboardData(text:r['join_code'] as String));
                     toast('Invitation code copied.');
-                  })).toList());
+                  }))).toList());
             }),
         ]));
   }
