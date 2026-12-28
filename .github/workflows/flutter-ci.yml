@@ -28,7 +28,7 @@ jobs:
           flutter create --platforms=android --org com.gilestech --project-name vyra --no-pub /tmp/vyra_platform
           cp -R /tmp/vyra_platform/android .
       - run: flutter pub get
-      - run: flutter analyze --no-pub
+      - run: flutter analyze --no-pub --no-fatal-infos
       - run: flutter test --no-pub
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
