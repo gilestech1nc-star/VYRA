@@ -45,4 +45,4 @@ flutter_native_splash:
   android_12:
     color: "#11111A"
     color_dark: "#11111A"
-    image: assets/brand/vyra_icon.png
+    image: assets/brand/vyra_adaptive_foreground.png
