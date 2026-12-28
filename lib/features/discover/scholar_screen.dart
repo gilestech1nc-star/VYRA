@@ -158,6 +158,25 @@ class _ScholarScreenState extends State<ScholarScreen> {
                 }
                 setSheet(() => busy = true);
                 try {
+                  final videoSize = await video!.length();
+                  if (videoSize > 100 * 1024 * 1024) {
+                    setSheet(() => busy = false);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lesson videos must be 100 MB or smaller.')));
+                    return;
+                  }
+                  if (thumbnail != null && await thumbnail!.length() > 15 * 1024 * 1024) {
+                    setSheet(() => busy = false);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thumbnails must be 15 MB or smaller.')));
+                    return;
+                  }
+                  var durationSeconds = 0;
+                  final metadataController = VideoPlayerController.file(File(video!.path));
+                  try {
+                    await metadataController.initialize().timeout(const Duration(seconds: 20));
+                    durationSeconds = metadataController.value.duration.inSeconds;
+                  } finally {
+                    await metadataController.dispose();
+                  }
                   final stamp = DateTime.now().microsecondsSinceEpoch;
                   final videoExt = video!.name.split('.').last.toLowerCase();
                   final videoPath = '${user.id}/lessons/$stamp.$videoExt';
@@ -175,7 +194,7 @@ class _ScholarScreenState extends State<ScholarScreen> {
                   await _db.from('scholar_lessons').insert({
                     'creator_id': user.id, 'title': title.text.trim(), 'description': description.text.trim(),
                     'category': category, 'video_url': videoUrl, 'thumbnail_url': thumbUrl,
-                    'level': level, 'access_type': 'Free', 'is_published': true,
+                    'level': level, 'access_type': 'Free', 'duration_seconds': durationSeconds, 'is_published': true,
                   });
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
                   await _refresh();
