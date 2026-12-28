@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/vyra_app.dart';
@@ -54,6 +56,16 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _password.text,
         );
       }
+    } on SocketException {
+      if (mounted) setState(() {
+        _message = 'VYRA cannot reach the sign-in server. Check your internet connection or try another network.';
+        _isError = true;
+      });
+    } on SocketException {
+      if (mounted) setState(() {
+        _message = 'VYRA cannot reach the sign-in provider. Check your connection and try again.';
+        _isError = true;
+      });
     } on AuthException catch (error) {
       if (mounted) setState(() { _message = error.message; _isError = true; });
     } catch (_) {
@@ -194,14 +206,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         const SizedBox(height: 14),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.google, 'Google'),
-                          icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                          icon: const FaIcon(FontAwesomeIcons.google, size: 19),
                           label: const Text('Continue with Google'),
                           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _socialSignIn(OAuthProvider.github, 'GitHub'),
-                          icon: const Icon(Icons.code_rounded),
+                          icon: const FaIcon(FontAwesomeIcons.github, size: 19),
                           label: const Text('Continue with GitHub'),
                           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                         ),

@@ -22,7 +22,149 @@ class VyraApp extends StatelessWidget {
         theme: VyraTheme.light,
         darkTheme: VyraTheme.dark,
         themeMode: mode,
-        home: const AuthGate(),
+        home: const _VyraLaunchScreen(),
+      ),
+    );
+  }
+}
+
+
+class _VyraLaunchScreen extends StatefulWidget {
+  const _VyraLaunchScreen();
+
+  @override
+  State<_VyraLaunchScreen> createState() => _VyraLaunchScreenState();
+}
+
+class _VyraLaunchScreenState extends State<_VyraLaunchScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1900),
+  );
+  late final Animation<double> _markOpacity = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0, .62, curve: Curves.easeOut),
+  );
+  late final Animation<double> _markScale = Tween<double>(
+    begin: .72,
+    end: 1,
+  ).animate(CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0, .72, curve: Curves.easeOutBack),
+  ));
+  late final Animation<double> _wordOpacity = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(.42, 1, curve: Curves.easeOut),
+  );
+  late final Animation<Offset> _wordSlide = Tween<Offset>(
+    begin: const Offset(0, .24),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(.42, 1, curve: Curves.easeOutCubic),
+  ));
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+    _openApp();
+  }
+
+  Future<void> _openApp() async {
+    await Future<void>.delayed(const Duration(milliseconds: 2700));
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => const AuthGate(),
+        transitionDuration: const Duration(milliseconds: 420),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF10101A), Color(0xFF21113A), Color(0xFF10101A)],
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: -100,
+              right: -90,
+              child: _GlowOrb(color: const Color(0x55E52AAB)),
+            ),
+            Positioned(
+              bottom: -120,
+              left: -110,
+              child: _GlowOrb(color: const Color(0x55366BFF)),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FadeTransition(
+                  opacity: _markOpacity,
+                  child: ScaleTransition(
+                    scale: _markScale,
+                    child: SvgPicture.asset(
+                      'assets/brand/vyra_mark.svg',
+                      width: 154,
+                      height: 154,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                FadeTransition(
+                  opacity: _wordOpacity,
+                  child: SlideTransition(
+                    position: _wordSlide,
+                    child: const Text(
+                      'VYRA',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 9,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FadeTransition(
+                  opacity: _wordOpacity,
+                  child: const Text(
+                    'Your world. Your people.',
+                    style: TextStyle(
+                      color: Color(0xFFBDB5CE),
+                      fontSize: 13,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
