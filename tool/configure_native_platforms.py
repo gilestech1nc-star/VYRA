@@ -12,7 +12,11 @@ if mode == "android":
     path = Path("android/app/src/main/AndroidManifest.xml")
     tree = ET.parse(path)
     root = tree.getroot()
-    android = "{http://schemas.android.com/apk/res/android}"
+    android_uri = "http://schemas.android.com/apk/res/android"
+    android = "{" + android_uri + "}"
+    # ElementTree otherwise rewrites android: attributes as ns0: attributes.
+    # Flutter's embedding detector looks up the literal android:name/value keys.
+    ET.register_namespace("android", android_uri)
     app = root.find("application")
     if app is None:
         raise SystemExit("AndroidManifest.xml has no application element.")
