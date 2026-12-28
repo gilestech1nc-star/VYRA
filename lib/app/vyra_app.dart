@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -204,6 +205,23 @@ class VyraHome extends StatefulWidget {
 
 class _VyraHomeState extends State<VyraHome> {
   int _selectedIndex = 0;
+  late final StreamSubscription<AuthState> _authChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((event) {
+      if (event.session == null && mounted && _selectedIndex >= 3) {
+        setState(() => _selectedIndex = 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authChanges.cancel();
+    super.dispose();
+  }
 
   List<Widget> get _screens => [
     ConnectScreen(key: ConnectScreen.navigatorKey),
