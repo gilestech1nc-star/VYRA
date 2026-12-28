@@ -15,6 +15,7 @@ class _LearnScreenState extends State<LearnScreen> {
   bool _busy = false;
 
   Future<List<Map<String, dynamic>>> _classrooms() async {
+    if (_client.auth.currentUser == null) return [];
     final rows = await _client.from('classrooms').select('id, name, description, join_code, created_at').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
@@ -126,7 +127,20 @@ class _LearnScreenState extends State<LearnScreen> {
               if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
               if (snapshot.hasError) return _EmptyLearning(icon: Icons.cloud_off_rounded, title: 'Could not load classrooms', detail: 'Please check your connection and try again.');
               final rooms = snapshot.data ?? [];
-              if (rooms.isEmpty) return const _EmptyLearning(icon: Icons.school_outlined, title: 'Your learning space is ready', detail: 'Create a classroom or join one with an invitation code.');
+              if (rooms.isEmpty) {
+                if (_client.auth.currentUser == null) {
+                  return const _EmptyLearning(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Your learning space is waiting',
+                    detail: 'Sign in to see your classrooms, join with an invitation code or create a learning space.',
+                  );
+                }
+                return const _EmptyLearning(
+                  icon: Icons.school_outlined,
+                  title: 'Your learning space is ready',
+                  detail: 'Create a classroom or join one with an invitation code.',
+                );
+              }
               return Column(children: rooms.map((room) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Container(
