@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../settings/settings_screen.dart';
 import 'post_media.dart';
+import 'profile_post_detail.dart';
 
 import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
@@ -393,6 +394,7 @@ class ConnectScreenState extends State<ConnectScreen> {
                     username: username,
                     onLike: _toggleLike,
                     onComment: _showComments,
+                    onPostChanged: () => setState(() => _feedFuture = _loadFeed()),
                   ),
                 );
               }, childCount: posts.length));
@@ -405,12 +407,13 @@ class ConnectScreenState extends State<ConnectScreen> {
 }
 
 class _PostCard extends StatefulWidget {
-  const _PostCard({required this.post, required this.author, required this.username, required this.onLike, required this.onComment});
+  const _PostCard({required this.post, required this.author, required this.username, required this.onLike, required this.onComment, required this.onPostChanged});
   final Map<String, dynamic> post;
   final String author;
   final String? username;
   final Future<bool> Function(String, bool) onLike;
   final Future<void> Function(String) onComment;
+  final VoidCallback onPostChanged;
 
   @override
   State<_PostCard> createState() => _PostCardState();
@@ -450,7 +453,14 @@ class _PostCardState extends State<_PostCard> {
             Text(widget.author, style: const TextStyle(fontWeight: FontWeight.w800)),
             Text(widget.username == null || widget.username!.isEmpty ? 'VYRA community' : '@${widget.username}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
           ])),
-          Icon(Icons.more_horiz_rounded, color: colors.onSurfaceVariant),
+          IconButton(
+            tooltip: 'Post options',
+            onPressed: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePostDetail(post: widget.post)));
+              widget.onPostChanged();
+            },
+            icon: Icon(Icons.more_horiz_rounded, color: colors.onSurfaceVariant),
+          ),
         ]),
         const SizedBox(height: 14),
         if ((widget.post['body'] as String? ?? '').isNotEmpty)
