@@ -514,7 +514,7 @@ class _MeetingsPanelState extends State<_MeetingsPanel>{
         TextField(controller:agenda,maxLength:1000,maxLines:3,decoration:const InputDecoration(labelText:'Agenda (optional)')),
         TextField(controller:url,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'Meeting link (optional)')),
         OutlinedButton.icon(onPressed:() async {
-          final d=await showDatePicker(context:ctx,initialDate:starts,minDate:DateTime.now(),
+          final d=await showDatePicker(context:ctx,initialDate:starts,
             firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));
           if(d==null)return;
           final tm=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(starts));
