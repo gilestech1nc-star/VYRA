@@ -14,8 +14,24 @@ if mode == "android":
     root = tree.getroot()
     android = "{http://schemas.android.com/apk/res/android}"
     app = root.find("application")
-    if app is not None:
-        app.set(android + "label", "VYRA")
+    if app is None:
+        raise SystemExit("AndroidManifest.xml has no application element.")
+
+    # Ensure the generated app uses Flutter's current Android embedding.
+    if app.get(android + "name") == "io.flutter.app.FlutterApplication":
+        app.set(android + "name", "${applicationName}")
+    app.set(android + "label", "VYRA")
+
+    embedding = next(
+        (node for node in app.findall("meta-data")
+         if node.get(android + "name") == "flutterEmbedding"),
+        None,
+    )
+    if embedding is None:
+        embedding = ET.SubElement(app, "meta-data")
+        embedding.set(android + "name", "flutterEmbedding")
+    embedding.set(android + "value", "2")
+
     activity = next(
         (node for node in root.findall(".//activity")
          if node.get(android + "name", "").endswith("MainActivity")),
