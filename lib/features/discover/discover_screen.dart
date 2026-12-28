@@ -4,7 +4,7 @@ import '../auth/auth_screen.dart';
 import '../connect/post_events.dart';
 import '../connect/post_media.dart';
 import 'reel_player_screen.dart';
-import '../learn/learn_screen.dart';
+import 'scholar_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -193,7 +193,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> with SingleTickerProvid
     }),
   ]));
 
-  Widget _scholarPage() => const LearnScreen();
+  Widget _scholarPage() => const ScholarScreen();
 
   Widget _livePage() => ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 90), children: [
     _hero('VYRA Live', 'Live rooms and creator conversations are coming in the next phase.', Icons.sensors_rounded),
