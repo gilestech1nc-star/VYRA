@@ -68,6 +68,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
           'webm' => 'video/webm',
           _ => 'video/mp4',
         };
+        final size = await media.length();
+        if (size > (isVideo ? 100 : 15) * 1024 * 1024) {
+          throw Exception(isVideo
+              ? 'Videos must be 100 MB or smaller.'
+              : 'Images must be 15 MB or smaller.');
+        }
         final bytes = await media.readAsBytes();
         final path = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
         await _client.storage.from('post-media').uploadBinary(
@@ -76,9 +82,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
           fileOptions: FileOptions(contentType: contentType, upsert: false),
         );
         mediaUrl = _client.storage.from('post-media').getPublicUrl(path);
-        if (!isVideo && bytes.length > 15 * 1024 * 1024) {
-          throw Exception('Images must be 15 MB or smaller.');
-        }
       }
       await _client.from('posts').insert({
         'author_id': user.id,
