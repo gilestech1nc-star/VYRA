@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vyra/features/auth/auth_screen.dart';
 
 void main() {
+  setUpAll(() async {
+    await Supabase.initialize(
+      url: 'https://example.supabase.co',
+      anonKey: 'test-publishable-key',
+    );
+  });
+
   testWidgets('VYRA sign-in screen can switch to account creation', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
 
