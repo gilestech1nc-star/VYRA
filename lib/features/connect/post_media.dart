@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 class PostMedia extends StatefulWidget {
-  const PostMedia({super.key, required this.url});
+  const PostMedia({super.key, required this.url, this.controls = true});
   final String url;
+  final bool controls;
   @override
   State<PostMedia> createState() => _PostMediaState();
 }
@@ -86,6 +87,10 @@ class _PostMediaState extends State<PostMedia> {
     if (_loading || controller == null || !controller.value.isInitialized) {
       return Container(height: 210, decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
         child: const Center(child: Icon(Icons.movie_outlined, size: 42)));
+    }
+    if (!widget.controls) {
+      return ClipRRect(borderRadius: BorderRadius.circular(10),
+        child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)));
     }
     return ClipRRect(borderRadius: BorderRadius.circular(18),
       child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
