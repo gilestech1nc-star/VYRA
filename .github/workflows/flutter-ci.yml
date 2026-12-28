@@ -29,9 +29,11 @@ jobs:
           cache: true
       - name: Generate Android platform project
         run: |
-          flutter create --platforms=android --org com.gilestech --project-name vyra --no-pub /tmp/vyra_platform
+          flutter create --platforms=android,ios --org com.gilestech --project-name vyra --no-pub /tmp/vyra_platform
           cp -R /tmp/vyra_platform/android .
+          cp -R /tmp/vyra_platform/ios .
           python3 tool/configure_native_platforms.py android
+          python3 tool/configure_native_platforms.py ios
           python3 -m pip install cairosvg
           python3 tool/render_brand_assets.py
       - run: flutter pub get
@@ -59,8 +61,10 @@ jobs:
           cache: true
       - name: Generate iOS platform project
         run: |
-          flutter create --platforms=ios --org com.gilestech --project-name vyra --no-pub /tmp/vyra_platform
+          flutter create --platforms=android,ios --org com.gilestech --project-name vyra --no-pub /tmp/vyra_platform
+          cp -R /tmp/vyra_platform/android .
           cp -R /tmp/vyra_platform/ios .
+          python3 tool/configure_native_platforms.py android
           python3 tool/configure_native_platforms.py ios
           python3 -m pip install cairosvg
           python3 tool/render_brand_assets.py
