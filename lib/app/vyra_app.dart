@@ -96,74 +96,87 @@ class _VyraLaunchScreenState extends State<_VyraLaunchScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF10101A), Color(0xFF21113A), Color(0xFF10101A)],
+      backgroundColor: const Color(0xFF10101A),
+      body: SizedBox.expand(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF10101A), Color(0xFF21113A), Color(0xFF10101A)],
+            ),
           ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: -100,
-              right: -90,
-              child: _GlowOrb(color: const Color(0x55E52AAB)),
-            ),
-            Positioned(
-              bottom: -120,
-              left: -110,
-              child: _GlowOrb(color: const Color(0x55366BFF)),
-            ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FadeTransition(
-                  opacity: _markOpacity,
-                  child: ScaleTransition(
-                    scale: _markScale,
-                    child: SvgPicture.asset(
-                      'assets/brand/vyra_mark.svg',
-                      width: 154,
-                      height: 154,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                FadeTransition(
-                  opacity: _wordOpacity,
-                  child: SlideTransition(
-                    position: _wordSlide,
-                    child: const Text(
-                      'VYRA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: -100,
+                right: -90,
+                child: _GlowOrb(color: const Color(0x55E52AAB)),
+              ),
+              Positioned(
+                bottom: -120,
+                left: -110,
+                child: _GlowOrb(color: const Color(0x55366BFF)),
+              ),
+              SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FadeTransition(
+                            opacity: _markOpacity,
+                            child: ScaleTransition(
+                              scale: _markScale,
+                              child: SvgPicture.asset(
+                                'assets/brand/vyra_mark.svg',
+                                width: 154,
+                                height: 154,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          FadeTransition(
+                            opacity: _wordOpacity,
+                            child: SlideTransition(
+                              position: _wordSlide,
+                              child: const Text(
+                                'VYRA',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 9,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FadeTransition(
+                            opacity: _wordOpacity,
+                            child: const Text(
+                              'Your world. Your people.',
+                              style: TextStyle(
+                                color: Color(0xFFBDB5CE),
+                                fontSize: 13,
+                                letterSpacing: 1.1,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                FadeTransition(
-                  opacity: _wordOpacity,
-                  child: const Text(
-                    'Your world. Your people.',
-                    style: TextStyle(
-                      color: Color(0xFFBDB5CE),
-                      fontSize: 13,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
