@@ -138,6 +138,17 @@ class LiveService {
     }
   }
 
+
+  Future<bool> canSpeak(String liveClassId, String userId) async {
+    try {
+      final row = await _db.from('live_participants').select('can_speak')
+        .eq('live_class_id', liveClassId).eq('user_id', userId).maybeSingle();
+      return row?['can_speak'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setStudentMicPermission(String liveClassId, String userId, bool allowed) async {
     try {
       await _db.from('live_participants').update({'can_speak': allowed})
