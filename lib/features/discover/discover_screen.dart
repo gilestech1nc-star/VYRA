@@ -132,7 +132,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> with SingleTickerProvid
           onTap: () => _openReel(filtered, index),
           child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Stack(fit: StackFit.expand, children: [
             ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
-            FittedBox(fit: BoxFit.cover, child: SizedBox(width: 150, height: 230, child: PostMedia(url: post['media_url'] as String))),
+            FittedBox(fit: BoxFit.cover, child: SizedBox(width: 150, height: 230, child: PostMedia(url: post['media_url'] as String, controls: false))),
             const Positioned(top: 7, right: 7, child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22)),
             Positioned(left: 7, right: 5, bottom: 7, child: Text((profile?['username'] as String?)?.isNotEmpty == true ? '@${profile!['username']}' : 'VYRA video',
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, shadows: [Shadow(color: Colors.black, blurRadius: 5)]))),
