@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../settings/settings_screen.dart';
 import 'post_media.dart';
 import 'profile_post_detail.dart';
+import 'post_events.dart';
 
 import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
@@ -38,10 +39,14 @@ class ConnectScreenState extends State<ConnectScreen> {
   void initState() {
     super.initState();
     _feedFuture = _loadFeed();
+    PostEvents.revision.addListener(_onPostsChanged);
   }
+
+  void _onPostsChanged() { if (mounted) refreshFeed(); }
 
   @override
   void dispose() {
+    PostEvents.revision.removeListener(_onPostsChanged);
     _composer.dispose();
     super.dispose();
   }
