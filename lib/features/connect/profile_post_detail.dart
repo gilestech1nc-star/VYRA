@@ -47,6 +47,7 @@ class _ProfilePostDetailState extends State<ProfilePostDetail> {
       try {
         await _db.from('posts').update({'body': input.text.trim(), 'updated_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', widget.post['id'] as String).eq('author_id', _db.auth.currentUser!.id);
+        widget.post['body'] = input.text.trim();
         if (mounted) setState(() => _body = input.text.trim());
         PostEvents.notifyChanged();
       } catch (_) {
