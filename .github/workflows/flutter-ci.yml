@@ -84,6 +84,13 @@ jobs:
           app = root.find("application")
           if app is None:
               raise SystemExit("Flutter app manifest has no application element")
+          internet_permissions = [
+              node.get(android + "name")
+              for node in root.findall("uses-permission")
+          ]
+          print(f"Final Android permissions: {internet_permissions!r}")
+          if "android.permission.INTERNET" not in internet_permissions:
+              raise SystemExit("Android INTERNET permission is missing from the release manifest")
           app_name = app.get(android + "name")
           values = [
               node.get(android + "value")
