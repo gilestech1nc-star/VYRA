@@ -43,7 +43,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         .select('id, username, display_name, avatar_url, bio, created_at')
         .order('created_at', ascending: false)
         .limit(60);
-    return List<Map<String, dynamic>>.from(rows);
+    final creators = List<Map<String, dynamic>>.from(rows);
+    final user = _client.auth.currentUser;
+    if (user == null) return creators;
+    final follows = await _client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', user.id);
+    final followedIds = follows.map((row) => row['following_id'] as String).toSet();
+    return creators.map((creator) => {
+      ...creator,
+      'is_following': followedIds.contains(creator['id']),
+    }).toList();
   }
 
   Future<void> _refresh() async {
