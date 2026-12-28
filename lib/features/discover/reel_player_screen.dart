@@ -17,7 +17,7 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
   late final PageController _pages;
   VideoPlayerController? _video;
   int _index = 0;
-  bool _loading = true, _failed = false, _muted = false, _liked = false, _busy = false;
+  bool _loading = true, _failed = false, _muted = false, _liked = false, _saved = false, _following = false, _busy = false;
   int _likes = 0;
   String? _error;
   Map<String, dynamic> get _post => widget.posts[_index];
@@ -56,7 +56,15 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
     try {
       final rows = await _db.from('post_likes').select('user_id').eq('post_id', _post['id'] as String);
       if (!mounted) return;
-      setState(() { _likes = rows.length; _liked = user != null && rows.any((r) => r['user_id'] == user.id); });
+      final saved = user == null ? [] : await _db.from('post_saves').select('post_id').eq('post_id', _post['id'] as String).eq('user_id', user.id);
+      final follows = user == null ? [] : await _db.from('follows').select('following_id').eq('follower_id', user.id).eq('following_id', _post['author_id'] as String);
+      if (!mounted) return;
+      setState(() {
+        _likes = rows.length;
+        _liked = user != null && rows.any((r) => r['user_id'] == user.id);
+        _saved = saved.isNotEmpty;
+        _following = follows.isNotEmpty;
+      });
     } catch (_) {}
   }
 
@@ -74,6 +82,35 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
     } catch (_) {
       if (mounted) setState(() { _liked = !nextLiked; _likes += nextLiked ? -1 : 1; });
     } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _toggleSave() async {
+    final user = _db.auth.currentUser;
+    if (user == null) return;
+    final next = !_saved;
+    setState(() => _saved = next);
+    try {
+      if (next) {
+        await _db.from('post_saves').insert({'user_id': user.id, 'post_id': _post['id']});
+      } else {
+        await _db.from('post_saves').delete().eq('user_id', user.id).eq('post_id', _post['id'] as String);
+      }
+    } catch (_) { if (mounted) setState(() => _saved = !next); }
+  }
+
+  Future<void> _toggleFollow() async {
+    final user = _db.auth.currentUser;
+    final authorId = _post['author_id'] as String?;
+    if (user == null || authorId == null || user.id == authorId) return;
+    final next = !_following;
+    setState(() => _following = next);
+    try {
+      if (next) {
+        await _db.from('follows').insert({'follower_id': user.id, 'following_id': authorId});
+      } else {
+        await _db.from('follows').delete().eq('follower_id', user.id).eq('following_id', authorId);
+      }
+    } catch (_) { if (mounted) setState(() => _following = !next); }
   }
 
   Future<void> _comments() async {
@@ -119,7 +156,7 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
 
   void _onPage(int index) {
     if (index == _index) return;
-    setState(() { _index = index; _liked = false; _likes = 0; });
+    setState(() { _index = index; _liked = false; _saved = false; _following = false; _likes = 0; });
     _loadCurrent();
   }
 
@@ -166,7 +203,13 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
             }, icon: const Icon(Icons.more_horiz_rounded)),
         ])),
         Positioned(right: 12, bottom: 130, child: Column(children: [
-          CircleAvatar(radius: 23, backgroundImage: avatar?.isNotEmpty == true ? NetworkImage(avatar!) : null, child: avatar?.isNotEmpty == true ? null : const Icon(Icons.person)),
+          Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(radius: 23, backgroundImage: avatar?.isNotEmpty == true ? NetworkImage(avatar!) : null, child: avatar?.isNotEmpty == true ? null : const Icon(Icons.person)),
+            if (_db.auth.currentUser?.id != p['author_id'])
+              Positioned(right: -5, bottom: -8, child: InkWell(onTap: _toggleFollow,
+                child: CircleAvatar(radius: 10, backgroundColor: Colors.pinkAccent,
+                  child: Icon(_following ? Icons.check_rounded : Icons.add_rounded, size: 14, color: Colors.white)))),
+          ]),
           const SizedBox(height: 18),
           IconButton(onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.pinkAccent : Colors.white, size: 34)),
           Text('$_likes', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
@@ -174,6 +217,8 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
           IconButton(onPressed: _comments, icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 30)),
           const SizedBox(height: 15),
           IconButton(onPressed: () async { await Clipboard.setData(ClipboardData(text: 'VYRA post ' + (p['id'] as String))); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post reference copied.'))); }, icon: const Icon(Icons.share_outlined, color: Colors.white, size: 30)),
+          const SizedBox(height: 12),
+          IconButton(onPressed: _toggleSave, icon: Icon(_saved ? Icons.bookmark : Icons.bookmark_border_rounded, color: Colors.white, size: 30)),
         ])),
         Positioned(left: 16, right: 84, bottom: 35, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('@' + (username?.isNotEmpty == true ? username! : (name?.isNotEmpty == true ? name! : 'vyra_creator')), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
