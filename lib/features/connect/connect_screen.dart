@@ -123,8 +123,8 @@ class ConnectScreenState extends State<ConnectScreen> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your post is live.')));
         setState(() {});
       }
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } on PostgrestException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('We could not update your like. Check your connection and try again.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
     } finally {
