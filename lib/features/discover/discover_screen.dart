@@ -5,6 +5,7 @@ import '../connect/post_events.dart';
 import '../connect/post_media.dart';
 import 'reel_player_screen.dart';
 import 'scholar_screen.dart';
+import '../live/live_lobby_widget.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -124,7 +125,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> with SingleTickerProvid
       shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 12, bottom: 28),
       itemCount: filtered.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 5, mainAxisSpacing: 5, childAspectRatio: .68),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: .78),
       itemBuilder: (context, index) {
         final post = filtered[index];
         final profile = post['profiles'] as Map<String, dynamic>?;
@@ -195,11 +196,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> with SingleTickerProvid
 
   Widget _scholarPage() => const ScholarScreen();
 
-  Widget _livePage() => ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 90), children: [
-    _hero('VYRA Live', 'Live rooms and creator conversations are coming in the next phase.', Icons.sensors_rounded),
+  Widget _livePage() => RefreshIndicator(onRefresh: _refresh, child: ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 90), children: [
+    _hero('VYRA Live', 'Teach, learn and meet people in real time.', Icons.sensors_rounded),
     const SizedBox(height: 20),
-    const _EmptyState(icon: Icons.wifi_tethering_rounded, title: 'No live rooms right now', detail: 'When creators go live, their rooms will appear here.'),
-  ]);
+    const LiveLobbyWidget(),
+  ]));
 
   Widget _hero(String title, String subtitle, IconData icon) {
     final colors = Theme.of(context).colorScheme;
