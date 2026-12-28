@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -24,9 +25,30 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _obscurePassword = true;
   String? _message;
   bool _isError = false;
+  bool _closingAfterAuth = false;
+  late final StreamSubscription<AuthState> _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Supabase Flutter completes the incoming OAuth deep link and emits the
+    // signed-in event. Close this guest-mode sign-in sheet when that happens.
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (state) {
+        if (state.session == null || !mounted || _closingAfterAuth) return;
+        _closingAfterAuth = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+        });
+      },
+    );
+  }
 
   @override
   void dispose() {
+    unawaited(_authSubscription.cancel());
     _email.dispose();
     _password.dispose();
     _name.dispose();
@@ -172,6 +194,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                                     validator: (value) => (value == null || value.length < 8) ? 'Use at least 8 characters.' : null,
                                   ),
+                                  if (!_creatingAccount) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      'If you originally joined with Google, use Continue with Google. A Google account does not automatically have a password.',
+                                      style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12, height: 1.4),
+                                    ),
+                                  ],
                                   if (_message != null) ...[
                                     const SizedBox(height: 14),
                                     Text(_message!, style: TextStyle(color: _isError ? colors.error : colors.primary, fontSize: 13)),
