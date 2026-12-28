@@ -48,6 +48,7 @@ class _ProfilePostDetailState extends State<ProfilePostDetail> {
         await _db.from('posts').update({'body': input.text.trim(), 'updated_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', widget.post['id'] as String).eq('author_id', _db.auth.currentUser!.id);
         if (mounted) setState(() => _body = input.text.trim());
+        PostEvents.notifyChanged();
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save caption. Please retry.')));
       }
