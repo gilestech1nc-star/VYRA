@@ -226,7 +226,7 @@ class _VyraHomeState extends State<VyraHome> {
   List<Widget> get _screens => [
     ConnectScreen(key: ConnectScreen.navigatorKey),
     const DiscoverScreen(),
-    const InboxScreen(),
+    InboxScreen(key: InboxScreen.navigatorKey),
     ProfileScreen(key: ProfileScreen.navigatorKey),
   ];
 
@@ -264,6 +264,7 @@ class _VyraHomeState extends State<VyraHome> {
       setState(() => _selectedIndex = index);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (index == 0) ConnectScreen.navigatorKey.currentState?.refreshFeed();
+        if (index == 3) InboxScreen.navigatorKey.currentState?.refreshInbox();
         if (index == 4) ProfileScreen.navigatorKey.currentState?.refresh();
       });
     }
