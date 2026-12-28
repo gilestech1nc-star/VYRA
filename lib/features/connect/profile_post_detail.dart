@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'post_media.dart';
+import 'post_events.dart';
 
 class ProfilePostDetail extends StatefulWidget {
   const ProfilePostDetail({super.key, required this.post});
@@ -65,14 +66,27 @@ class _ProfilePostDetailState extends State<ProfilePostDetail> {
     setState(() => _busy = true);
     try {
       final url = widget.post['media_url'] as String?;
-      await _db.from('posts').delete().eq('id', widget.post['id'] as String).eq('author_id', _db.auth.currentUser!.id);
-      if (url != null) {
+      final id = widget.post['id'] as String;
+      await _db.from('posts').delete().eq('id', id).eq('author_id', _db.auth.currentUser!.id);
+      if (url != null && url.isNotEmpty) {
         final uri = Uri.tryParse(url);
         const marker = '/storage/v1/object/public/post-media/';
         final path = uri == null || !uri.path.contains(marker) ? '' : uri.path.split(marker).last;
-        if (path.isNotEmpty) await _db.storage.from('post-media').remove([Uri.decodeComponent(path)]);
+        if (path.isNotEmpty) {
+          final decodedPath = Uri.decodeComponent(path);
+          PaintingBinding.instance.imageCache.evict(NetworkImage(url));
+          try {
+            await _db.storage.from('post-media').remove([decodedPath]);
+          } catch (_) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post deleted. Its media file could not be removed yet.')));
+          }
+        }
       }
-      if (mounted) Navigator.pop(context, true);
+      PostEvents.notifyChanged();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post deleted.')));
+        Navigator.pop(context, true);
+      }
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not finish deleting the post. Refresh and check its status.')));
     } finally { if (mounted) setState(() => _busy = false); }
