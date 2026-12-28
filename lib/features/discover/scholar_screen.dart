@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../learn/learn_screen.dart';
-import '../connect/post_media.dart';
+import 'package:video_player/video_player.dart';
 
 class ScholarScreen extends StatefulWidget {
   const ScholarScreen({super.key});
@@ -189,18 +189,113 @@ class _ScholarData {
   final Set<String> progress;
 }
 
-class _ScholarLessonScreen extends StatelessWidget {
+class _ScholarLessonScreen extends StatefulWidget {
   const _ScholarLessonScreen({required this.lesson});
   final Map<String, dynamic> lesson;
   @override
+  State<_ScholarLessonScreen> createState() => _ScholarLessonScreenState();
+}
+
+class _ScholarLessonScreenState extends State<_ScholarLessonScreen> {
+  final _db = Supabase.instance.client;
+  VideoPlayerController? _controller;
+  bool _loading = true, _failed = false, _saving = false;
+  int _lastSavedSecond = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final url = widget.lesson['video_url'] as String?;
+    if (url == null || url.isEmpty) { if (mounted) setState(() => _loading = false); return; }
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    _controller = controller;
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 20));
+      final user = _db.auth.currentUser;
+      if (user != null) {
+        final progress = await _db.from('scholar_progress').select('watched_seconds')
+          .eq('user_id', user.id).eq('lesson_id', widget.lesson['id'] as String).maybeSingle();
+        final seconds = progress?['watched_seconds'] as int? ?? 0;
+        if (seconds > 0 && seconds < controller.value.duration.inSeconds - 2) {
+          await controller.seekTo(Duration(seconds: seconds));
+          _lastSavedSecond = seconds;
+        }
+      }
+      controller.addListener(_onTick);
+      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      await controller.dispose();
+      if (mounted) setState(() { _controller = null; _loading = false; _failed = true; });
+    }
+  }
+
+  void _onTick() {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized || !controller.value.isPlaying || _saving) return;
+    final seconds = controller.value.position.inSeconds;
+    if (seconds >= _lastSavedSecond + 10) {
+      _lastSavedSecond = seconds;
+      _saveProgress(seconds);
+    }
+  }
+
+  Future<void> _saveProgress([int? atSecond]) async {
+    final user = _db.auth.currentUser;
+    final controller = _controller;
+    if (user == null || controller == null || !controller.value.isInitialized) return;
+    final seconds = atSecond ?? controller.value.position.inSeconds;
+    if (seconds <= 0) return;
+    _saving = true;
+    try {
+      await _db.from('scholar_progress').upsert({
+        'user_id': user.id,
+        'lesson_id': widget.lesson['id'],
+        'watched_seconds': seconds,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id,lesson_id');
+    } catch (_) {} finally { _saving = false; }
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    if (controller != null) {
+      controller.removeListener(_onTick);
+      _saveProgress();
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final video = lesson['video_url'] as String?;
+    final video = widget.lesson['video_url'] as String?;
+    final controller = _controller;
     return Scaffold(appBar: AppBar(title: const Text('Scholar lesson')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: [
-        if (video?.isNotEmpty == true) PostMedia(url: video!),
-        const SizedBox(height: 16), Text(lesson['title'] as String, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8), Text((lesson['description'] as String?) ?? ''),
-        const SizedBox(height: 12), Text('By ' + (((lesson['profiles'] as Map<String, dynamic>?)?['display_name'] as String?) ?? 'VYRA teacher')),
+        if (video?.isNotEmpty == true) ...[
+          if (_loading) const SizedBox(height: 220, child: Center(child: CircularProgressIndicator()))
+          else if (_failed) Center(child: Column(children: [
+            const Icon(Icons.cloud_off_rounded, size: 36), const Text('Lesson video could not load.'),
+            TextButton(onPressed: () { setState(() { _loading = true; _failed = false; }); _initialize(); }, child: const Text('Retry')),
+          ]))
+          else if (controller != null && controller.value.isInitialized) ClipRRect(borderRadius: BorderRadius.circular(16), child: AspectRatio(
+            aspectRatio: controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+              VideoPlayer(controller),
+              IconButton.filledTonal(onPressed: () => setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }),
+                iconSize: 42, icon: Icon(controller.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded)),
+              Positioned(left: 8, right: 8, bottom: 4, child: VideoProgressIndicator(controller, allowScrubbing: true,
+                colors: const VideoProgressColors(playedColor: Colors.pinkAccent, bufferedColor: Colors.white54, backgroundColor: Colors.white24))),
+            ]))),
+          const SizedBox(height: 16),
+        ],
+        Text(widget.lesson['title'] as String, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8), Text((widget.lesson['description'] as String?) ?? ''),
+        const SizedBox(height: 12), Text('By ' + (((widget.lesson['profiles'] as Map<String, dynamic>?)?['display_name'] as String?) ?? 'VYRA teacher')),
       ])));
   }
 }
