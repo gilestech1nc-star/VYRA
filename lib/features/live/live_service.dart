@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef LiveSignalHandler = void Function(Map<String, dynamic> signal);
@@ -33,6 +34,7 @@ class LiveService {
         'category': category,
         'description': description.trim(),
         'room_type': roomType,
+        'join_code': _newJoinCode(),
         'status': 'scheduled',
         'starts_at': (startsAt ?? DateTime.now()).toUtc().toIso8601String(),
         'allow_recording': allowRecording,
@@ -43,10 +45,46 @@ class LiveService {
     }
   }
 
+
+  String _newJoinCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    return List.generate(6, (_) => alphabet[random.nextInt(alphabet.length)]).join();
+  }
+
+  Future<Map<String, dynamic>?> findByCode(String code) async {
+    try {
+      final row = await _db.from('live_classes').select()
+        .eq('join_code', code.trim().toUpperCase())
+        .eq('status', 'live').maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row);
+    } catch (_) {
+      throw const LiveServiceException('We could not find that room. Check the code and try again.');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listParticipants(String liveClassId) async {
+    try {
+      final rows = await _db.from('live_participants')
+        .select('id,user_id,role,status,hand_raised,can_speak,joined_at,profiles!live_participants_user_id_fkey(display_name,username,avatar_url)')
+        .eq('live_class_id', liveClassId).eq('status', 'joined')
+        .order('joined_at');
+      return List<Map<String, dynamic>>.from(rows);
+    } catch (_) {
+      throw const LiveServiceException('The participant list could not load. Please try again.');
+    }
+  }
+
+  Stream<List<Map<String, dynamic>>> watchParticipants(String liveClassId) {
+    return _db.from('live_participants').stream(primaryKey: ['id'])
+      .eq('live_class_id', liveClassId)
+      .map((rows) => List<Map<String, dynamic>>.from(rows));
+  }
+
   Future<List<Map<String, dynamic>>> listLiveClasses({int limit = 30}) async {
     try {
       final rows = await _db.from('live_classes')
-        .select('id,host_id,title,category,description,room_type,status,join_code,thumbnail_url,starts_at,allow_recording,profiles!live_classes_host_id_fkey(display_name,username,avatar_url)')
+        .select('id,host_id,title,category,description,room_type,status,join_code,thumbnail_url,starts_at,allow_recording')
         .inFilter('status', ['live', 'scheduled'])
         .order('starts_at', ascending: true).limit(limit);
       return List<Map<String, dynamic>>.from(rows);
