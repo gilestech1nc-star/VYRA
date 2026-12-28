@@ -128,6 +128,8 @@ class LiveMediaSession {
           if (isHost) await _makeOffer(from);
           break;
         case 'offer':
+          if (!isHost && from != hostId) break;
+          if (isHost && !await service.canSpeak(liveClassId, from)) break;
           final pc = await _peer(from);
           await pc.setRemoteDescription(RTCSessionDescription(signal['sdp'] as String?, 'offer'));
           _remoteReady.add(from);
@@ -161,7 +163,7 @@ class LiveMediaSession {
           }
           break;
         case 'speaker_allowed':
-          if (!isHost) {
+          if (!isHost && from == hostId) {
             await enableLocalMedia();
             final pc = _peers[from];
             if (pc != null && _localStream != null) {
@@ -172,7 +174,7 @@ class LiveMediaSession {
           }
           break;
         case 'mute_request':
-          if (!isHost) {
+          if (!isHost && from == hostId) {
             for (final track in _localStream?.getAudioTracks() ?? <MediaStreamTrack>[]) {
               track.enabled = false;
             }
