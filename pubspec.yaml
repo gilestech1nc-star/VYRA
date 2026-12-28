@@ -33,7 +33,7 @@ flutter_launcher_icons:
   image_path: assets/brand/vyra_icon.png
   min_sdk_android: 26
   adaptive_icon_background: "#11111A"
-  adaptive_icon_foreground: assets/brand/vyra_icon.png
+  adaptive_icon_foreground: assets/brand/vyra_adaptive_foreground.png
   remove_alpha_ios: true
 
 flutter_native_splash:
