@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../app/theme/vyra_theme_controller.dart';
+import '../settings/settings_screen.dart';
+import 'post_media.dart';
 
 import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
@@ -16,7 +21,16 @@ class ConnectScreen extends StatefulWidget {
 class _ConnectScreenState extends State<ConnectScreen> {
   final _client = Supabase.instance.client;
   final _composer = TextEditingController();
+  final _picker = ImagePicker();
+  late Future<List<Map<String, dynamic>>> _feedFuture;
+  XFile? _pickedMedia;
   bool _posting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _feedFuture = _loadFeed();
+  }
 
   @override
   void dispose() {
@@ -37,11 +51,43 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Future<void> _createPost() async {
     final body = _composer.text.trim();
     final user = _client.auth.currentUser;
-    if (body.isEmpty || user == null) return;
+    final media = _pickedMedia;
+    if ((body.isEmpty && media == null) || user == null) return;
     setState(() => _posting = true);
     try {
-      await _client.from('posts').insert({'author_id': user.id, 'body': body});
+      String? mediaUrl;
+      if (media != null) {
+        final extension = media.name.split('.').last.toLowerCase();
+        final isVideo = ['mp4', 'mov', 'm4v', 'webm'].contains(extension);
+        final contentType = switch (extension) {
+          'jpg' || 'jpeg' => 'image/jpeg',
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          'gif' => 'image/gif',
+          'mov' => 'video/quicktime',
+          'webm' => 'video/webm',
+          _ => 'video/mp4',
+        };
+        final bytes = await media.readAsBytes();
+        final path = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+        await _client.storage.from('post-media').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+        mediaUrl = _client.storage.from('post-media').getPublicUrl(path);
+        if (!isVideo && bytes.length > 15 * 1024 * 1024) {
+          throw Exception('Images must be 15 MB or smaller.');
+        }
+      }
+      await _client.from('posts').insert({
+        'author_id': user.id,
+        'body': body,
+        'media_url': mediaUrl,
+      });
       _composer.clear();
+      _pickedMedia = null;
+      _feedFuture = _loadFeed();
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your post is live.')));
@@ -49,8 +95,32 @@ class _ConnectScreenState extends State<ConnectScreen> {
       }
     } on PostgrestException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
     } finally {
       if (mounted) setState(() => _posting = false);
+    }
+  }
+
+  Future<void> _chooseMedia(bool video, void Function(void Function()) refreshSheet) async {
+    try {
+      final picked = video
+          ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3))
+          : await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2200);
+      if (picked == null || !mounted) return;
+      final size = await picked.length();
+      final limit = video ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (size > limit) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(video ? 'Videos must be 100 MB or smaller.' : 'Images must be 15 MB or smaller.'),
+        ));
+        return;
+      }
+      refreshSheet(() => _pickedMedia = picked);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open your media library.')),
+      );
     }
   }
 
@@ -70,18 +140,35 @@ class _ConnectScreenState extends State<ConnectScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(sheetContext).bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Create a post', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 14),
-            TextField(controller: _composer, autofocus: true, minLines: 3, maxLines: 7, maxLength: 3000, decoration: const InputDecoration(hintText: 'What would you like to share?', alignLabelWithHint: true)),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _posting ? null : _createPost, child: _posting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Publish post')),
-          ],
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, refreshSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(sheetContext).bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Create a post', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              TextField(controller: _composer, autofocus: true, minLines: 3, maxLines: 7, maxLength: 3000, decoration: const InputDecoration(hintText: 'What would you like to share?', alignLabelWithHint: true)),
+              if (_pickedMedia != null) ...[
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_pickedMedia!.name.toLowerCase().endsWith('.mp4') || _pickedMedia!.name.toLowerCase().endsWith('.mov') ? Icons.video_file_outlined : Icons.image_outlined),
+                  title: Text(_pickedMedia!.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: IconButton(onPressed: () => refreshSheet(() => _pickedMedia = null), icon: const Icon(Icons.close_rounded)),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(children: [
+                OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(false, refreshSheet), icon: const Icon(Icons.photo_outlined), label: const Text('Photo')),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(onPressed: _posting ? null : () => _chooseMedia(true, refreshSheet), icon: const Icon(Icons.video_library_outlined), label: const Text('Video')),
+              ]),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _posting ? null : _createPost, child: _posting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Publish post')),
+            ],
+          ),
         ),
       ),
     );
@@ -89,7 +176,16 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Future<void> _toggleLike(String postId, bool liked) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => const AuthScreen(),
+      );
+      return;
+    }
     try {
       if (liked) {
         await _client.from('post_likes').delete().eq('post_id', postId).eq('user_id', user.id);
@@ -166,7 +262,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return RefreshIndicator(
-      onRefresh: () async { setState(() {}); await _loadFeed(); },
+      onRefresh: () async { final next = _loadFeed(); setState(() => _feedFuture = next); await next; },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -224,6 +320,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 },
                 icon: const Icon(Icons.account_circle_outlined),
               ),
+              IconButton(
+                tooltip: 'Settings and appearance',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                icon: const Icon(Icons.tune_rounded),
+              ),
               IconButton(tooltip: 'Notifications', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notifications are coming in the next release.'))), icon: const Icon(Icons.notifications_none_rounded)),
               const SizedBox(width: 8),
             ],
@@ -247,7 +348,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
             const SizedBox(height: 12),
           ]))),
           FutureBuilder<List<Map<String, dynamic>>>(
-            future: _loadFeed(),
+            future: _feedFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) return const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()));
               if (snapshot.hasError) return SliverToBoxAdapter(child: _FeedMessage(icon: Icons.cloud_off_rounded, title: 'Could not load the feed', detail: 'Check your connection and try again.'));
@@ -326,7 +427,12 @@ class _PostCardState extends State<_PostCard> {
           Icon(Icons.more_horiz_rounded, color: colors.onSurfaceVariant),
         ]),
         const SizedBox(height: 14),
-        Text(widget.post['body'] as String, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.45)),
+        if ((widget.post['body'] as String? ?? '').isNotEmpty)
+          Text(widget.post['body'] as String, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.45)),
+        if ((widget.post['media_url'] as String?)?.isNotEmpty == true) ...[
+          const SizedBox(height: 12),
+          PostMedia(url: widget.post['media_url'] as String),
+        ],
         const SizedBox(height: 12),
         Row(children: [
           _Action(icon: _liked == true ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked == true ? colors.error : colors.onSurfaceVariant, label: _likes?.toString() ?? 'Like', onTap: () async { await widget.onLike(postId, _liked == true); if (mounted) { setState(() { _liked = !(_liked ?? false); _likes = (_likes ?? 0) + (_liked == true ? 1 : -1); }); } }),
