@@ -17,6 +17,18 @@ if mode == "android":
     # ElementTree otherwise rewrites android: attributes as ns0: attributes.
     # Flutter's embedding detector looks up the literal android:name/value keys.
     ET.register_namespace("android", android_uri)
+
+    # Ensure release APKs can reach Supabase and other network services.
+    internet_permission = next(
+        (node for node in root.findall("uses-permission")
+         if node.get(android + "name") == "android.permission.INTERNET"),
+        None,
+    )
+    if internet_permission is None:
+        internet_permission = ET.Element("uses-permission")
+        internet_permission.set(android + "name", "android.permission.INTERNET")
+        root.insert(0, internet_permission)
+
     app = root.find("application")
     if app is None:
         raise SystemExit("AndroidManifest.xml has no application element.")
