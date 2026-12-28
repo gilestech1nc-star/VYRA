@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_screen.dart';
+import '../connect/post_media.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -14,10 +15,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   final _client = Supabase.instance.client;
   final _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _creators;
+  late Future<List<Map<String, dynamic>>> _videos;
   @override
   void initState() {
     super.initState();
     _creators = _loadCreators();
+    _videos = _loadVideos();
     _search.addListener(() => setState(() {}));
   }
 
@@ -25,6 +28,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadVideos() async {
+    final rows = await _client
+        .from('posts')
+        .select('id, body, media_url, created_at, profiles!posts_author_id_fkey(display_name, username, avatar_url)')
+        .eq('visibility', 'public')
+        .not('media_url', 'is', null)
+        .order('created_at', ascending: false)
+        .limit(20);
+    return List<Map<String, dynamic>>.from(rows);
   }
 
   Future<List<Map<String, dynamic>>> _loadCreators() async {
@@ -49,8 +63,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _refresh() async {
     final next = _loadCreators();
-    setState(() => _creators = next);
-    await next;
+    final videos = _loadVideos();
+    setState(() { _creators = next; _videos = videos; });
+    await Future.wait([next, videos]);
   }
 
   Future<void> _follow(Map<String, dynamic> creator) async {
@@ -220,6 +235,81 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+              ]),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                Row(children: [
+                  Text('Videos to explore', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                  const Spacer(),
+                  Icon(Icons.play_circle_outline_rounded, color: colors.primary),
+                ]),
+                const SizedBox(height: 10),
+                FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _videos,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+                    }
+                    if (snapshot.hasError) {
+                      return Text('Videos will appear here when the community shares them.', style: TextStyle(color: colors.onSurfaceVariant));
+                    }
+                    final videos = (snapshot.data ?? []).where((post) {
+                      final url = (post['media_url'] as String? ?? '').toLowerCase();
+                      return url.endsWith('.mp4') || url.endsWith('.mov') || url.endsWith('.m4v') || url.endsWith('.webm');
+                    }).toList();
+                    if (videos.isEmpty) {
+                      return Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: colors.surface.withValues(alpha: .75),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
+                        ),
+                        child: Row(children: [
+                          Icon(Icons.video_library_outlined, color: colors.primary, size: 28),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text('A space for short videos, ideas and creator moments. New videos from the community will appear here.', style: TextStyle(color: colors.onSurfaceVariant, height: 1.35))),
+                        ]),
+                      );
+                    }
+                    return SizedBox(
+                      height: 250,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: videos.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final video = videos[index];
+                          final profile = video['profiles'] as Map<String, dynamic>?;
+                          final author = (profile?['display_name'] as String?)?.trim();
+                          return SizedBox(
+                            width: 178,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: colors.surface.withValues(alpha: .82),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
+                              ),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Expanded(child: PostMedia(url: video['media_url'] as String)),
+                                const SizedBox(height: 8),
+                                Text(author?.isNotEmpty == true ? author! : 'VYRA creator', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                if ((video['body'] as String? ?? '').isNotEmpty)
+                                  Text(video['body'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
+                              ]),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
               ]),
             ),
           ),
