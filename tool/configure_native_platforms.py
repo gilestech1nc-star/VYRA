@@ -18,6 +18,23 @@ if mode == "android":
     # Flutter's embedding detector looks up the literal android:name/value keys.
     ET.register_namespace("android", android_uri)
 
+    # WebRTC needs camera, microphone and network-state access.
+    required_permissions = [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+    ]
+    existing_permissions = {
+        node.get(android + "name") for node in root.findall("uses-permission")
+    }
+    for permission in required_permissions:
+        if permission not in existing_permissions:
+            node = ET.Element("uses-permission")
+            node.set(android + "name", permission)
+            root.insert(0, node)
+
     # Ensure release APKs can reach Supabase and other network services.
     internet_permission = next(
         (node for node in root.findall("uses-permission")
@@ -81,8 +98,8 @@ elif mode == "ios":
         })
     data["CFBundleDisplayName"] = "VYRA"
     data["NSPhotoLibraryUsageDescription"] = "VYRA lets you choose photos and videos to share in your posts."
-    data["NSCameraUsageDescription"] = "VYRA uses the camera when you choose to capture content for a post."
-    data["NSMicrophoneUsageDescription"] = "VYRA uses the microphone when you record a video for a post."
+    data["NSCameraUsageDescription"] = "VYRA uses the camera for videos, live rooms and classes."
+    data["NSMicrophoneUsageDescription"] = "VYRA uses the microphone for videos, live rooms and classes."
     with path.open("wb") as file:
         plistlib.dump(data, file)
 else:
