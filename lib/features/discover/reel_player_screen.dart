@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../connect/profile_post_detail.dart';
 
 class ReelPlayerScreen extends StatefulWidget {
   const ReelPlayerScreen({super.key, required this.posts, this.initialIndex = 0});
@@ -141,6 +142,8 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
     final caption = p['body'] as String? ?? '';
     final controller = _video;
     return Scaffold(backgroundColor: Colors.black, body: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () { if (controller != null && controller.value.isInitialized) setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); },
       onDoubleTap: _toggleLike,
       child: Stack(fit: StackFit.expand, children: [
         PageView.builder(controller: _pages, scrollDirection: Axis.vertical, itemCount: widget.posts.length,
@@ -154,7 +157,14 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
         else if (controller != null && controller.value.isInitialized)
           Center(child: FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller.value.size.width, height: controller.value.size.height, child: VideoPlayer(controller)))),
         Positioned(top: MediaQuery.paddingOf(context).top + 8, left: 8, child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded))),
-        Positioned(top: MediaQuery.paddingOf(context).top + 8, right: 14, child: IconButton.filledTonal(onPressed: () { setState(() => _muted = !_muted); controller?.setVolume(_muted ? 0 : 1); }, icon: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded))),
+        Positioned(top: MediaQuery.paddingOf(context).top + 8, right: 14, child: Row(children: [
+          IconButton.filledTonal(onPressed: () { setState(() => _muted = !_muted); controller?.setVolume(_muted ? 0 : 1); }, icon: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded)),
+          if (_db.auth.currentUser?.id == p['author_id'])
+            IconButton.filledTonal(onPressed: () async {
+              final deleted = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProfilePostDetail(post: p)));
+              if (deleted == true && mounted) Navigator.pop(context);
+            }, icon: const Icon(Icons.more_horiz_rounded)),
+        ])),
         Positioned(right: 12, bottom: 130, child: Column(children: [
           CircleAvatar(radius: 23, backgroundImage: avatar?.isNotEmpty == true ? NetworkImage(avatar!) : null, child: avatar?.isNotEmpty == true ? null : const Icon(Icons.person)),
           const SizedBox(height: 18),
@@ -171,7 +181,7 @@ class _ReelPlayerScreenState extends State<ReelPlayerScreen> {
           const SizedBox(height: 12),
           if (controller != null && controller.value.isInitialized) VideoProgressIndicator(controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Colors.pinkAccent, bufferedColor: Colors.white54, backgroundColor: Colors.white24)),
         ])),
-        Positioned.fill(child: Material(color: Colors.transparent, child: InkWell(onTap: () { if (controller == null || !controller.value.isInitialized) return; setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); }, splashColor: Colors.transparent, highlightColor: Colors.transparent))),
+
       ]),
     ));
   }
