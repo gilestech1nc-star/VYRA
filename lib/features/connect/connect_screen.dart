@@ -6,6 +6,7 @@ import '../settings/settings_screen.dart';
 import 'post_media.dart';
 import 'profile_post_detail.dart';
 import 'post_events.dart';
+import 'post_comments_sheet.dart';
 
 import '../auth/auth_screen.dart';
 import '../communities/communities_screen.dart';
@@ -232,67 +233,14 @@ class ConnectScreenState extends State<ConnectScreen> {
   }
 
   Future<void> _showComments(String postId) async {
-    final input = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(builder: (context, refresh) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _client.from('post_comments').select('id, body, created_at, profiles!post_comments_author_id_fkey(display_name, username, avatar_url)').eq('post_id', postId).order('created_at').then((rows) => List<Map<String, dynamic>>.from(rows)),
-          builder: (context, snapshot) {
-            final comments = snapshot.data ?? [];
-            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Comments', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              if (snapshot.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator())
-              else if (comments.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Be the first to comment.', textAlign: TextAlign.center))
-              else SizedBox(height: 260, child: ListView(children: comments.map((comment) {
-                final profile = comment['profiles'] as Map<String, dynamic>?;
-                return ListTile(dense: true,
-                  leading: CircleAvatar(backgroundImage: (profile?['avatar_url'] as String?)?.isNotEmpty == true ? NetworkImage(profile!['avatar_url'] as String) : null,
-                    child: (profile?['avatar_url'] as String?)?.isNotEmpty == true ? null : Text(((profile?['display_name'] as String?)?.trim().isNotEmpty == true ? (profile!['display_name'] as String).trim()[0] : 'V').toUpperCase())),
-                  title: Text((profile?['display_name'] as String?)?.isNotEmpty == true ? profile!['display_name'] as String : 'VYRA member'),
-                  subtitle: Text(comment['body'] as String));
-              }).toList())),
-              if (_client.auth.currentUser == null)
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      showDragHandle: true,
-                      builder: (_) => const AuthScreen(),
-                    );
-                  },
-                  icon: const Icon(Icons.lock_open_rounded),
-                  label: const Text('Sign in to join the conversation'),
-                )
-              else
-                Row(children: [
-                  Expanded(child: TextField(controller: input, maxLength: 3000, decoration: const InputDecoration(hintText: 'Write a comment', counterText: ''))),
-                  IconButton.filled(onPressed: () async {
-                    final user = _client.auth.currentUser;
-                    final body = input.text.trim();
-                    if (user == null || body.isEmpty) return;
-                    try {
-                      await _client.from('post_comments').insert({'post_id': postId, 'author_id': user.id, 'body': body});
-                      input.clear();
-                      refresh(() {});
-                    } on PostgrestException catch (error) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-                    }
-                  }, icon: const Icon(Icons.send_rounded)),
-                ]),
-            ]);
-          },
-        ),
-      )),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (_) => PostCommentsSheet(postId: postId),
     );
-    input.dispose();
   }
 
   @override
