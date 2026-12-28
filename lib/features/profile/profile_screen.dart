@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../connect/profile_post_detail.dart';
 import '../connect/post_events.dart';
+import '../discover/reel_player_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../messaging/inbox_screen.dart';
 import '../settings/settings_screen.dart';
@@ -46,8 +47,10 @@ class ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderS
       _db.from('follows').select('follower_id').eq('following_id', user.id),
       _db.from('follows').select('following_id').eq('follower_id', user.id),
     ]).timeout(const Duration(seconds: 20));
-    final posts = List<Map<String, dynamic>>.from(data[1] as List);
-    return {...Map<String, dynamic>.from(data[0] as Map), 'posts': posts,
+    final profile = Map<String, dynamic>.from(data[0] as Map);
+    final posts = List<Map<String, dynamic>>.from(data[1] as List)
+      .map((post) => {...post, 'profiles': profile}).toList();
+    return {...profile, 'posts': posts,
       'post_count': posts.length, 'follower_count': (data[2] as List).length,
       'following_count': (data[3] as List).length};
   }
@@ -149,7 +152,13 @@ class ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderS
       itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 3, mainAxisSpacing: 3),
       itemBuilder: (c, i) {
         final url = items[i]['media_url'] as String;
-        return InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePostDetail(post: items[i]))).then((_) => refresh()), child: Stack(fit: StackFit.expand, children: [
+        return InkWell(onTap: () {
+          if (_isVideo(url)) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => ReelPlayerScreen(posts: items, initialIndex: i))).then((_) => refresh());
+          } else {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePostDetail(post: items[i]))).then((_) => refresh());
+          }
+        }, child: Stack(fit: StackFit.expand, children: [
           ColoredBox(color: Theme.of(c).colorScheme.surfaceContainerHighest),
           if (!_isVideo(url)) Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))),
           if (_isVideo(url)) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 36)),
