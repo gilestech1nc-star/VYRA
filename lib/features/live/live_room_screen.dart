@@ -18,6 +18,7 @@ class LiveRoomScreen extends StatefulWidget {
 class _LiveRoomScreenState extends State<LiveRoomScreen> {
   final _service = LiveService();
   final _message = TextEditingController();
+  final _chatScroll = ScrollController();
   LiveMediaSession? _media;
   bool _loading = true, _raised = false, _allowedToSpeak = false, _busy = false;
   String? _error;
@@ -126,6 +127,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   @override
   void dispose() {
     _message.dispose();
+    _chatScroll.dispose();
     final media = _media;
     if (media != null) unawaited(media.dispose());
     if (widget.isHost) { unawaited(_service.endClass(_roomId)); } else { unawaited(_service.leave(_roomId)); }
@@ -220,8 +222,21 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                       );
                     }),
                   ],
+                  if (widget.isHost) Container(
+                    margin: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(color: const Color(0xFF242432), borderRadius: BorderRadius.circular(15)),
+                    child: const Row(children: [
+                      Icon(Icons.draw_outlined, color: Colors.white70),
+                      SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Class whiteboard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        Text('Whiteboard tools are not connected yet. Use the live chat for questions.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                      ])),
+                    ]),
+                  ),
                   Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Row(children: [
-                    const Text('Live chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                    const Text('Live chat & Q&A', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
                     const Spacer(), IconButton(onPressed: () => _send('heart'), icon: const Icon(Icons.favorite_rounded, color: Colors.pinkAccent)),
                   ])),
                   SizedBox(height: 190, child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -229,9 +244,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                     builder: (context, chatSnap) {
                       final messages = chatSnap.data ?? [];
                       if (messages.isEmpty) return const Center(child: Text('Say hello to the room.', style: TextStyle(color: Colors.white54)));
-                      return ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 16),
+                      return ListView.builder(controller: _chatScroll, reverse: true, padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: messages.length, itemBuilder: (context, index) {
-                          final item = messages[index];
+                          final item = messages[messages.length - 1 - index];
                           return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(
                             item['message_type'] == 'heart' ? '❤️' : (item['body'] as String? ?? ''),
                             style: const TextStyle(color: Colors.white, fontSize: 13)));
@@ -246,6 +261,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                         filled: true, fillColor: const Color(0xFF30303D), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10)))),
                     IconButton(onPressed: () => _send('comment'), icon: const Icon(Icons.send_rounded, color: Colors.white)),
+                    IconButton(tooltip: 'Ask a question', onPressed: () => _send('question'),
+                      icon: const Icon(Icons.help_outline_rounded, color: Colors.amber)),
                   ]),
                   const SizedBox(height: 8),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
