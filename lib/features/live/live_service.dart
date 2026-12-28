@@ -47,9 +47,9 @@ class LiveService {
 
 
   String _newJoinCode() {
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final random = Random.secure();
-    return List.generate(6, (_) => alphabet[random.nextInt(alphabet.length)]).join();
+    final suffix = List.generate(4, (_) => random.nextInt(10)).join();
+    return 'VYRA-$suffix';
   }
 
   Future<Map<String, dynamic>?> findByCode(String code) async {
