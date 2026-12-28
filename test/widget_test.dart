@@ -7,6 +7,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
 
     expect(find.text('Welcome back.'), findsOneWidget);
+    await tester.ensureVisible(find.text('New to VYRA? Create an account'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New to VYRA? Create an account'));
     await tester.pumpAndSettle();
 
