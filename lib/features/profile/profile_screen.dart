@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../connect/profile_post_detail.dart';
+import '../connect/post_events.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../messaging/inbox_screen.dart';
 import '../settings/settings_screen.dart';
@@ -24,9 +25,11 @@ class ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderS
     super.initState();
     _tabs = TabController(length: 2, vsync: this);
     _future = _load();
+    PostEvents.revision.addListener(_onPostsChanged);
   }
+  void _onPostsChanged() { if (mounted) refresh(); }
   @override
-  void dispose() { _tabs.dispose(); super.dispose(); }
+  void dispose() { PostEvents.revision.removeListener(_onPostsChanged); _tabs.dispose(); super.dispose(); }
 
   Future<void> refresh() async {
     final next = _load();
